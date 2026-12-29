@@ -10,6 +10,7 @@ Loaded with the core standards when team/architecture.md ## Stack lists Rust
 | Format | `cargo fmt --check` |
 | Lint | `cargo clippy --all-targets -- -D warnings` |
 | Tests | `cargo test` |
+| Related tests | `cargo test -p <crate>` for the changed crate and every workspace crate in `cargo tree --workspace -i <crate>`; a single-crate project runs `cargo test` |
 
 ## Enforced by tooling (don't re-check by eye)
 

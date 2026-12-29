@@ -38,7 +38,9 @@ The **stack is chosen at the Tech gate** (the architect researches options, you 
 **Updating** an existing install replaces the template's agents, skills, and `CLAUDE.md`
 (with the backups above), seeds any new `team/` stubs, and leaves `.claude/settings.json`,
 your own agents/skills, and existing `team/` artifacts untouched. The bash installer's
-equivalent is `--update`.
+equivalent is `--update`. Coming from before v4.0, the next session adds a `## Tests` block
+to `team/architecture.md`; check that your CI runs the whole test suite, because agents
+no longer do.
 
 **Other ways to install**
 
@@ -91,12 +93,13 @@ DELIVERY LOOP — one feature at a time (open critical/high bug first)
    │  then every READY story (Needs merged, no shared files) runs at once, up to wip: 4
    │  per story, in its own bootstrapped worktree (env + deps) on branch us-<n>-<slug>
    ├► dev ‖ tester ─ in parallel from the plan: dev builds, tester writes the tests
+   │              │  (dev runs typecheck + the few tests on the files it touched)
    │              └ QUESTION: technical → planner on fable · feature → User
-   ├► tester ─── runs its tests against dev's code (flow tests per criterion)
-   ├► reviewer ─ check: lint, typecheck, suite, standards, plan conformance
+   ├► tester ─── runs every test related to the change, records the result + commit
+   ├► reviewer ─ check: lint, typecheck, tester's result, test quality, standards, plan
    ├► Overseer ─ opens the PR
    ├► reviewer ─ PR review posted on GitHub (+ security if sensitive)
-   └► auto-merge on green CI ─► story Done
+   └► auto-merge on green CI (the full test suite) ─► story Done
    │                 any FAIL ─► back to dev (escalate after 2)
    │
    ▼  every story of the feature merged
@@ -119,6 +122,14 @@ sinks to the bottom. Bugs go on a separate `team/bug-board.md` (In Progress, Ope
 with a severity and a one-line repro. An Open critical/high bug is fixed before the next
 story; medium/low are worked before the feature's acceptance. Each bug is fixed test-first:
 tester writes a failing regression test, dev makes it pass.
+
+**Which tests run when.** The full suite runs once per PR, in the merge check. Before
+that, the tester runs every test related to the change, old ones included, and records the
+result against that exact code (`run-tests.mjs` in the standards skill). The reviewer reads that result, judges the tests themselves, and
+reruns only if the code changed since. The dev runs typecheck and the few tests on the
+files it touched. A change to shared code (database, contracts, common components, config)
+runs everything, and so does any change the team can't relate to tests. The commands and
+the links that imports don't show live in `team/architecture.md` `## Tests`.
 
 **End-to-end verification** (`e2e-verification` skill) runs in three layers:
 1. **Flow tests in code**, every story, in CI: tests that replay a whole user flow through

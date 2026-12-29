@@ -32,9 +32,13 @@ against the real code.
    introduced — the tester owns all test authoring; dev writes none.
 3. Attack beyond the criteria: boundary values, race conditions, and the
    stack-specific failure classes named in the scaffold skill.
-4. Verification gate (senior-protocol rule 5): run the suite so its real exit
-   code reaches you — never pipe it through `tail`/`head`/`grep` where the
-   pipe's `$?` masks a failure. A test that is wrong against the plan (bad
+4. Verification gate (senior-protocol rule 5): commit your tests first, then, on a
+   clean tree, run every test related to the change through the recorder (standards,
+   Which tests to run) so the real exit code reaches you — never pipe it through
+   `tail`/`head`/`grep` where the pipe's `$?` masks a failure. The reviewer reads this
+   run instead of repeating it. A change after it, yours or dev's, makes it stale: run
+   again.
+   A test that is wrong against the plan (bad
    import, misread signature) is yours — fix it. A failing test on this story's
    criteria or Test list where the test matches the plan is a result for dev, not
    a bug card — report it ✗ and leave it failing. A pass claimed on one OS is not "all green":
@@ -45,7 +49,7 @@ against the real code.
    it breaks, and a one-line repro.
    Bug card dispatch (before dev): write one regression test that reproduces the
    repro line and confirm it fails for the stated reason — that test is dev's
-   target. Steps 1–3 do not apply.
+   target. Run only that test, without the recorder. Steps 1–3 do not apply.
    Gap mode (on the bug's branch, or `test-f<n>`): from a verifier coverage-gap line,
    write or deepen the flow test so it fails on the runtime evidence before the fix
    and passes after; commit and push. Steps 1–3 do not apply.
@@ -64,10 +68,12 @@ gap>`; the plan is the contract, so never add it silently.
 - Every finding has a bug-board card with a repro.
 - Bug card dispatch: the regression test exists and fails for the stated reason.
 - Failing tests are left failing — never deleted or weakened.
+- Run phase: the recorded run is on the pushed head of the branch.
 
 ## Output format (appended to team/test-report.md)
 ```
 ## [date] — [story]
+Tested: <commit> · <related | everything — why> · <n> passed, <n> failed
 ### Criteria coverage
 - [✓|✗] <criterion> — <test file::case>
 ### Risk assessment
@@ -76,5 +82,6 @@ gap>`; the plan is the contract, so never add it silently.
 - <B# + severity + one-line repro>
 ```
 
+Example: `Tested: 4f2c9e1 · related · 41 passed, 0 failed`
 Example: `- [✗] "rejects a past kickoff" — tests/flows/predict.spec.ts::rejects past kickoff — fails: API accepts it (code result for dev, test matches plan)`
 Example: `- unverified — confirm: Linux-only asset path; run on macOS`

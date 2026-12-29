@@ -35,6 +35,15 @@
      shared: <dev resource: port, dev DB, dev deployment> — isolate: <per-worktree port |
              own local instance | none → cards using it never run in parallel> -->
 
+## Tests
+<!-- which tests agents run for a change; standards, Which tests to run. The Overseer
+     copies this block into every dispatch that runs tests:
+     related: <command that runs the tests reaching the changes since origin/main> | none
+     full: <command for the whole suite>
+     flows: <path> → <test folders>   (one line per link that imports don't show)
+     everything: <this project's shared paths beyond the standards list>
+     not in CI: <tests CI can't run, and why> | none -->
+
 ## Conventions
 <!-- only for a language with no standards/<language>.md: the core standards
      translated once into it — casing, files, error model, tests tree, lint/format

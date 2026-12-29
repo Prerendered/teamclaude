@@ -24,6 +24,8 @@ thresholds are starting estimates, not measurements: replace them as runs accumu
 | Component | Compensates for | Signal it can go | Then |
 |---|---|---|---|
 | tester writes tests in parallel, from the plan alone | a dev that writes its own tests grades itself | — | keep; this is the generator/evaluator split and is model-independent |
+| one test run per commit: tester runs, reviewer reads the record (`run-tests.mjs`) | nothing in the model: three agents repeating one slow suite made every card queue for it | the related tests take seconds, or a recorded pass keeps failing in CI | let the reviewer rerun them |
+| related tests before the merge check, the full suite only in it | nothing in the model: the full suite grows with the project, and every agent waited for it | the full suite runs in under ~2 minutes, or CI keeps catching `related tests missed` (log.jsonl) | run the full suite at every step again |
 | reviewer check mode (pre-PR) | dev shipping red lint/typecheck | CI catches it identically; check-mode FAILs on commands drop to ~0 | fold into PR mode; CI is the gate |
 | reviewer and security, PR and feature modes | a builder cannot judge its own work | — | keep; model-independent |
 | verifier drives the real app | checks passing while the running app is broken | — | keep; model-independent |

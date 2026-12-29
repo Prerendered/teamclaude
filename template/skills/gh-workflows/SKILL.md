@@ -11,8 +11,10 @@ description: CI workflow, merge settings, and branch protection templates — lo
   with the tag as a trailing comment. Never pin a mutable tag.
 - Only include jobs the project actually uses — no template leftovers.
 - Cache dependencies for the stack's package manager.
-- CI must run lint + format check, typecheck, and tests on every PR — the
-  commands from each language's standards file.
+- CI must run lint + format check, typecheck, and the **whole** test suite on every
+  PR — the commands from each language's standards file, never the related-tests one.
+  Agents run only the tests related to their change, so this is the one full run. A
+  test CI can't run goes on the `not in CI:` line of team/architecture.md ## Tests.
 
 ## CI template (Bun stacks)
 

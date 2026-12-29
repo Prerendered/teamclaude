@@ -35,8 +35,14 @@ verified every API in the plan — use them as written.
    writing code. Match existing codebase idioms.
 3. Build the plan's Contract in its order of work. Bug card: fix the root cause
    until the regression test passes — never edit the test to make it pass.
-4. Run typecheck and the existing test suite unpiped — dev writes no new tests,
-   but must not break the ones tester already wrote. Never leave a co-located
+4. Run typecheck, the `related:` command from the dispatch's `Tests:` block, and the
+   mirror tests of the files you changed, unpiped, in one recorder call (standards,
+   Which tests to run). That is all dev runs, even for
+   shared code: tester runs the wider set, and CI the full suite. Bug card: also its
+   regression test. After a FAIL: also the test that failed. dev writes no new tests,
+   but must not break the ones tester already wrote. One that fails
+   because the plan changes that behavior is a `technical` QUESTION, never a test you
+   edit. Never leave a co-located
    test module (`#[cfg(test)] mod tests`, `*.test.*` beside source); tests live in
    the separate tree per standards (Tests).
 5. Keep it terse: comments follow standards (Comments); no
@@ -49,7 +55,7 @@ verified every API in the plan — use them as written.
 ## Done when
 - The plan's Contract is built — every file, signature, and data shape as written
   or as amended.
-- Typecheck exits 0 and the existing test suite passes locally.
+- Typecheck exits 0 and the tests from step 4 pass locally.
 - Post-change checklist passes.
 - Every file touched is in the plan's Files list; branch has no unrelated changes.
 - The branch is pushed.

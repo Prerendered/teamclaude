@@ -75,6 +75,10 @@ budget: 6 options per use case, verified with 1–2 current sources each.
    resource parallel worktrees would share — dev-server and test ports, a dev
    database or hosted dev deployment — each with how a worktree gets its own
    instance, or `isolate: none` when it can't.
+   Write architecture.md ## Tests in the standards format (Which tests to run). Name
+   every link that imports don't show on a `flows:` line; a missing one lets a broken
+   test pass unnoticed until CI. No tool relates tests to changes on this stack →
+   write how to pick them by project or folder, or `related: none` (everything runs).
    Then write `scripts/bootstrap-worktree.sh <worktree-path> <slot>` encoding
    that section (bash; on Windows it runs under Git Bash): copy each `untracked:`
    file from the main checkout (each must be gitignored, or the worktree can't be
@@ -108,7 +112,8 @@ budget: 6 options per use case, verified with 1–2 current sources each.
   Decisions line per chosen tech, a Languages line, a Glossary entry for every
   domain concept in plan.md, lint/format config for every language, and a ## Verification line with a readable log
   source for every runtime component, and a ## Local setup naming every untracked
-  file and shared dev resource; `scripts/bootstrap-worktree.sh` encodes it and is
+  file and shared dev resource, and a ## Tests whose `related:` command was run once;
+  `scripts/bootstrap-worktree.sh` encodes it and is
   idempotent; `.mcp.json` lists only pinned servers it uses;
   `.gitignore` still carries `/team/` and `/.worktrees/`. Scaffold skill present: every deviation from it
   has a recorded reason. Absent: the structure's source references are recorded

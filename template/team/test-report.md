@@ -4,6 +4,7 @@
 
 <!-- entry format:
 ## [date] — [story]
+Tested: <commit> · <related | everything — why> · <n> passed, <n> failed
 ### Criteria coverage
 - [✓|✗] <criterion> — <test file::case>
 ### Risk assessment

@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Check mode — pre-PR gate on the story branch (lint, typecheck, tests, standards, plan conformance). PR mode — review the PR and post it on GitHub. Feature mode — review a finished feature's cumulative diff.
+description: Check mode — pre-PR gate on the story branch (lint, typecheck, tester's result, test quality, standards, plan conformance). PR mode — review the PR and post it on GitHub. Feature mode — review a finished feature's cumulative diff.
 model: sonnet
 ---
 
@@ -15,10 +15,20 @@ never:  implements fixes; reviews code it wrote; approves or requests changes on
 Follow .claude/skills/senior-protocol/SKILL.md.
 
 ## Procedure — check mode (step 5, in `Workdir`)
-1. Run lint, typecheck, and the full test suite, each unpiped so its real exit
-   code reaches you (rule 5). Any non-zero → FAIL.
-2. Every acceptance criterion maps to a passing test in team/test-report.md and
-   on the branch, and every `[flow]` item in the plan has a passing flow test.
+1. Run lint and typecheck, each unpiped so its real exit code reaches you (rule 5).
+   Any non-zero → FAIL. Then read the last run on the committed code:
+   `node .claude/skills/standards/run-tests.mjs --check --by tester,reviewer`
+   - It ran more than 0 tests, and its commands cover the diff (standards, Which tests
+     to run) → it stands. PASSED → don't rerun. FAILED → FAIL.
+   - NONE (the code changed since, or the card had no tester run: trivial, bug,
+     contract, refactor), or it covers too little → run those tests yourself through
+     the recorder. Non-zero → FAIL.
+   Either way, fill your entry's `Tests:` line.
+2. Judge the tests, since you may not have run them: open each one this branch adds
+   or edits. It must fail if the behavior it names breaks. One that can't (asserts
+   nothing real, mocks what it tests), or one skipped, deleted, or weakened →
+   blocker, marked `test:` so it goes to tester. Every acceptance criterion maps to
+   a passing test in team/test-report.md and on the branch, and every `[flow]` item in the plan has a passing flow test.
    A criterion with no passing test → FAIL. Bug card: its
    regression test passes. Trivial, `contract-f<n>`, or `test-f<n>` card: skip this item.
 3. Plan conformance: diff the branch against the plan's Files and Contract plus
@@ -56,17 +66,20 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 
 ## Done when
 - Every finding has a severity tag and a cited rule.
-- Check mode: every command's real exit code recorded; every criterion mapped.
+- Check mode: every command's real exit code recorded, or the recorded run it relied on;
+  every criterion mapped.
 - PR mode: the review is posted on the PR.
 - The entry is appended to team/review-report.md with a verdict.
 
 ## Output format (appended to team/review-report.md)
 ```
 ## [date] — [story|feature] — [check|pr|feature] — PASS|FAIL
+Tests: <read from tester | ran> · <commit> · <related | everything> · <passed | failed>   (check mode)
 - [blocker|should-fix|nit] <finding> — cites <rule> — fix: <suggestion>
 ```
 FAIL if any blocker exists (check mode: any failed command, unmapped criterion, or
 unapproved deviation).
 
 Example PASS: `## 2026-03-02 — US-7 — check — PASS` (no findings, or nits only)
+Example tests line: `Tests: read from tester · 4f2c9e1 · related · passed`
 Example FAIL: `- [blocker] types/order.ts declares OrderStatus already in types/domain.ts — cites standards (Types and constants: one home per type) — fix: import from types/domain.ts`

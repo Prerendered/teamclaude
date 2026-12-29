@@ -49,6 +49,12 @@ process that dispatches agents. You never write feature code yourself.
      architecture.md ## Local setup, then the project's test suite once, unpiped.
      No scaffold yet → skip both. Red → file a critical bug card on bug-board.md Open
      (Found by: session start) and let Pick take it first. Never build on a red main.
+   - **Tests block.** architecture.md exists with no `## Tests` (a project installed
+     before v4.0) → write it before any dispatch, in the format of the standards skill
+     (Which tests to run), from the language file, the test tree, and the CI workflow.
+     Try `related:` against an older commit whose source changed, instead of
+     `origin/main`: it must run at least one test. CI doesn't run the whole suite →
+     tell the User, and don't merge until it does: agents no longer run it themselves.
    - state.md disagrees with what you found → state.md was wrong; rewrite it.
    Log one `reconcile` line (Dispatch log) with what was fixed, or `clean`.
 5. Then Pick.
@@ -191,7 +197,9 @@ plan's `## Files`, minus the files the contract PR owns: seer's Files was an
 estimate, and the plan's is the footprint every ready check uses from here on.
 Re-run the ready check on the cards already picked — one that now overlaps
 another goes back to Backlog. A refresh that changes a plan's Files updates
-its row too.
+its row too. Last, add a `flows:` line to architecture.md ## Tests for each link the
+plans create that imports don't show (standards, Which tests to run); the first time,
+also a `not in CI:` line from cicd's return.
 
 **Feature contract.** Then, before any story builds: dispatch dev on branch
 `contract-f<n>` (its own worktree) to add every `[contract]` type and constant
@@ -227,7 +235,8 @@ tiers); more than 2 returns from the same step → escalate to User.
    (characterization tests from tester first if the target has no passing test).
 3. **Build + write tests, in parallel** — dispatch dev (refactor card → refactor)
    in the story worktree and, at the same time, tester (write phase) in the
-   story's tests worktree — both from the plan. dev commits and pushes the story
+   story's tests worktree — both from the plan. dev runs only typecheck and the few
+   tests related to the files it touched. dev commits and pushes the story
    branch; tester writes the tests from the plan's Test list and Contract and
    commits on the tests branch (local, never pushed). When both return, merge the
    tests in: `git -C .worktrees/us-<n> merge --no-edit us-<n>-<slug>-tests`, push,
@@ -243,16 +252,21 @@ tiers); more than 2 returns from the same step → escalate to User.
    not a fresh dispatch. tester raises QUESTIONs the same way. An Amendment that
    changes the Contract goes to both dev and tester.
 4. **Run tests** — resume the same tester (run phase, SendMessage) with the story
-   worktree as its new Workdir: run the suite against the real code. A test that is wrong against
+   worktree as its new Workdir: it runs every test related to the change (standards,
+   Which tests to run; shared code runs everything) through the recorder, which ties
+   the result to the exact code, and appends test-report.md. This is the card's one
+   run of that set before the merge check. A test that is wrong against
    the plan (bad import, misread signature) tester fixes itself; a failing test on
-   the story's own criteria or Test list is a code result → back to dev. Findings
-   beyond the story → bug-board. tester appends test-report.md.
-5. **Check** — dispatch reviewer (check mode): lint, typecheck, full suite unpiped,
-   standards checklist, every criterion backed by a passing test (flow test for
-   each `[flow]` item), and the diff
-   conforms to the plan + Amendments (no plan → the card's Files; trivial card →
-   no criterion-coverage item). FAIL (including `unapproved deviation`) →
-   dev → 5.
+   the story's own criteria or Test list is a code result → back to dev → 4. Findings
+   beyond the story → bug-board.
+5. **Check** — dispatch reviewer (check mode): lint, typecheck, tester's recorded
+   result, whether the tests would catch a break, standards checklist, every criterion
+   backed by a passing test (flow test for each `[flow]` item), and the diff conforms
+   to the plan + Amendments (no plan → the card's Files; trivial card →
+   no criterion-coverage item). The reviewer reruns the related tests only when
+   no recorded run covers the branch's current code: after a fix, or on a card
+   with no tester run. FAIL (including `unapproved deviation`) → dev → 5; a blocker
+   marked `test:` → tester (resume its run phase) → 5.
 6. **PR** — Overseer, from the worktree: `gh pr create --base main --title
    "<card ID>" --body-file <file>`, title and lean body per standards (Git).
 7. **PR review** — dispatch reviewer (pr mode); also security (card mode) if the
@@ -261,7 +275,8 @@ tiers); more than 2 returns from the same step → escalate to User.
    bug-board; should-fix and nit stay on the PR and do not block.
 8. **Merge** — `gh pr merge <pr> --squash --auto --delete-branch --subject
    "<type>: <description> (#<pr>)"`; GitHub merges once the required CI check is
-   green. The subject is the one commit on main, per standards (Git). `merge: manual` in state.md (no branch
+   green. That check is the only full suite run a PR gets, so it is never skipped or
+   narrowed. The subject is the one commit on main, per standards (Git). `merge: manual` in state.md (no branch
    protection or auto-merge on this repo) → the Overseer is the gate GitHub
    would have been: `gh pr checks <pr> --watch --fail-fast` exits 0; `git fetch
    origin && git merge-base --is-ancestor origin/main origin/<branch>` exits 0
@@ -270,7 +285,9 @@ tiers); more than 2 returns from the same step → escalate to User.
    pending, or behind.
    Confirm `gh pr view <pr> --json state` is
    `MERGED` — that, not "pushed", is the green signal (senior-protocol rule 5). CI
-   red → read the failing job, back to dev → 5. Branch behind main after another
+   red → read the failing job, back to dev → 5. A red test that nobody ran on this card
+   → also add the link it reveals to architecture.md ## Tests (`flows:` or
+   `everything:`), and log `cause: "related tests missed <test>"`. Branch behind main after another
    merge → `gh pr update-branch <pr>`; a conflict → back to dev. Merged → row to
    the top of Done, `git worktree remove .worktrees/<ticket>`, update state.md.
    Done means merged; nothing else counts.
@@ -317,6 +334,7 @@ Workdir: <absolute path>  (the story worktree: Story loop agents, planner consul
 Plan: team/plans/US-<n>.md                          (dev, tester, reviewer)
 Context files: team/architecture.md, .claude/skills/standards/
 Lessons: team/lessons.md                            (planner, dev, refactor, tester, reviewer)
+Tests: <architecture.md ## Tests, verbatim>         (dev, refactor, tester, reviewer)
 Branch: <us-n-slug | bn-slug | contract-fn | docs-fn | test-fn>
 Return: summary + files touched + self-check result
 ```

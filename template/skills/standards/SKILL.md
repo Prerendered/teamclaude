@@ -279,7 +279,47 @@ tests/app/components/workout-tab/workout-tab.test.tsx
   (e2e-verification); a test that must dump output writes to the OS temp dir.
 
 Ownership: the tester agent authors all tests (unit + criteria + flow). Dev never
-writes tests — dev's obligation is to keep the existing suite green.
+writes tests — dev's obligation is to break none of the existing ones.
+
+### Which tests to run
+
+The full suite runs once per PR, in the merge check. Before that, run every test the
+change can reach: old tests included, not only the ones this branch edits. List the
+changed files (`git diff --name-only origin/main...HEAD`) and account for each one,
+using the `Tests:` block of your dispatch:
+
+| Changed file | Run |
+|---|---|
+| Source code | the `related:` command, and the file's mirror in `tests/` |
+| Anything under `features/<domain>/` | also `tests/flows/<domain>/` |
+| A path on a `flows:` line | also the test folders that line names |
+| A test | that test |
+| Shared: `lib/`, `types/`, `constants/`, common components, database schema or migrations, public contracts, test helpers, config, lockfiles, any `everything:` path | everything (`full:`) |
+| Deleted or moved, or read at run time instead of imported (data, assets, translations) with no `flows:` line | everything |
+| Prose docs | nothing |
+
+- Unsure, or no `Tests:` block → everything.
+- A run that executed 0 tests is not a pass, whatever its exit code: most runners exit
+  0 when nothing matches. Changed source and 0 tests → everything.
+- Tests listed under `not in CI:` run on every card, because no later check runs them.
+- Run them through the recorder, from `Workdir`, so nobody has to repeat the run:
+  `node .claude/skills/standards/run-tests.mjs --by <your agent name> --scope <related|everything> "<command>" "<command>" …`
+  It exits with the tests' real exit code and ties the result to the exact code. No
+  Node on this machine → run the commands directly and report the result yourself.
+
+The block is team/architecture.md ## Tests:
+
+```
+related: <command that runs the tests reaching the changes since origin/main (language file)>
+full: <command for the whole suite>
+flows: <path> → <test folders>
+everything: <this project's other shared paths>
+not in CI: <tests CI can't run, and why> | none
+```
+
+`flows:` holds one line per link that imports don't show: an API route or event a
+screen depends on, a translation file, a feature that another feature's flow passes
+through.
 
 ## Git
 
@@ -320,7 +360,7 @@ Layout: new or reshaped folder has its README, updated in this PR
 Types/constants: only in types/ and constants/ domain files (props excepted); none duplicated; no magic numbers
 Design: one job per file/function; no speculative abstraction; boundary input validated
 Errors: the language file's error model; nothing swallowed silently
-Tests: existing suite passes; no tests deleted or weakened (authoring: tester)
+Tests: the tests your role runs pass; none deleted or weakened (authoring: tester)
 Security: no secrets, no sensitive data in URLs or logs
 Language file: its review-only rules
 ```
@@ -329,7 +369,7 @@ Language file: its review-only rules
 
 ```
 [ ] typecheck/build — zero errors (language file's command)
-[ ] test suite — zero failures
+[ ] related tests (Which tests to run) — zero failures, recorded on this exact code
 [ ] lint + format check — zero errors
 [ ] Post-change checklist passed
 [ ] Acceptance criteria fully met
