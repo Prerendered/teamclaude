@@ -79,7 +79,7 @@ budget: 6 options per use case, verified with 1–2 current sources each.
    Write architecture.md ## Tests in the standards format (Which tests to run). Name
    every link that imports don't show on a `flows:` line; a missing one lets a broken
    test pass unnoticed until CI. No tool relates tests to changes on this stack →
-   write how to pick them by project or folder, or `related: none` (everything runs).
+   write how to pick them by project or folder. `smoke: none yet`: there are no flow tests.
    plan.md has invariants → set up the property library from
    .claude/skills/standards/property-tests.md in the scaffold,
    with a Decisions line.

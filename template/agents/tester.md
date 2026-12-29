@@ -39,7 +39,8 @@ against the real code.
 4. Verification gate (senior-protocol rule 5): commit your tests first, then, on a
    clean tree, run lint and typecheck as `--first` (your test files need them too) and
    every test related to the change through the recorder (standards,
-   Which tests to run) so the real exit code reaches you — never pipe it through
+   Which tests to run) so the real exit code reaches you. Never the full suite, even for shared code: that is
+   the merge check's one run. Never pipe it through
    `tail`/`head`/`grep` where the pipe's `$?` masks a failure. The reviewer reads this
    run instead of repeating it. A change after it, yours or dev's, makes it stale: run
    again. A run that failed and then passed on the same code is flaky, not a pass
@@ -48,7 +49,7 @@ against the real code.
    import, misread signature) is yours — fix it. A failing test on this story's
    criteria or Test list where the test matches the plan is a result for dev, not
    a bug card — report it ✗ and leave it failing. A pass claimed on one OS is not "all green":
-   name the platform tested, and flag anything CI runs but you cannot (missing
+   name the platform tested, and flag anything the merge check runs but you cannot (missing
    assets, Linux-only paths) as `unverified — confirm`, not a pass.
 5. File every finding beyond the criteria as a new Open card on
    team/bug-board.md per board-conventions: next free ID, severity, the story
@@ -95,7 +96,7 @@ gap>`; the plan is the contract, so never add it silently.
 ## Output format (appended to team/test-report.md)
 ```
 ## [date] — [story]
-Tested: <commit> · <related | everything — why> · <n> passed, <n> failed
+Tested: <commit> · <related | related + smoke — why> · <n> passed, <n> failed
 ### Criteria coverage
 - [✓|✗] <criterion> — <test file::case>
 ### Risk assessment

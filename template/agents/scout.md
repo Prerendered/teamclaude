@@ -30,7 +30,7 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    config — names only, never values), the install command, and every dev
    resource two checkouts would share (ports, a dev database or deployment). Fill
    ## Tests in the standards format (Which tests to run) from the real runner, the
-   test tree, and what CI runs; can't relate tests to changes → `related: none`.
+   test tree, and what CI runs; can't relate tests to changes → how to pick them by project or folder.
    `scripts/bootstrap-worktree.sh` absent → file its absence as a candidate trivial
    card for dev; never write it yourself.
 3. Write team/map.md per its template: where things live, entry points, key

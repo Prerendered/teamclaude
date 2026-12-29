@@ -47,7 +47,7 @@ verified every API in the plan — use them as written.
 6. In one recorder call (standards, Which tests to run), unpiped: lint and typecheck as
    `--first`, then the `related:` command from the dispatch's `Tests:` block and the
    mirror tests of the files you changed. That is all dev runs, even for shared code:
-   tester runs the wider set, and CI the full suite. Bug card: also its regression test.
+   tester adds the flow tests, and the merge check runs the full suite. Bug card: also its regression test.
    After a FAIL: also the test that failed. dev writes no new tests, but must not break
    the ones tester already wrote. One that fails because the plan changes that behavior
    is a `technical` QUESTION, never a test you edit.

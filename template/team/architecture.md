@@ -41,10 +41,13 @@
 ## Tests
 <!-- which tests agents run for a change; standards, Which tests to run. The Overseer
      copies this block into every dispatch that runs tests:
-     related: <command that runs the tests reaching the changes since origin/main> | none
-     full: <command for the whole suite>
+     related: <command that runs the tests reaching the changes since origin/main, or how to
+              pick them by project or folder>
+     full: <command for the whole suite: only the merge check runs it>
+     smoke: <command for a few flow tests that start the app and open each finished
+             feature, under about 2 minutes> | none yet
      flows: <path> → <test folders>   (one line per link that imports don't show)
-     everything: <this project's shared paths beyond the standards list>
+     shared: <this project's shared paths beyond the standards list>
      not in CI: <tests CI can't run, and why> | none
      property search: <command for one test file with 5,000 inputs and a random seed>
              | none yet -->

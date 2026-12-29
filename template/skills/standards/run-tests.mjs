@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Runs test commands and records the real result against the exact code they ran on,
 // so the next agent can read a result instead of repeating the run.
-//   node .claude/skills/standards/run-tests.mjs --by <agent> --scope <related|everything> [--first "<command>" …] "<command>" …
+//   node .claude/skills/standards/run-tests.mjs --by <agent> [--first "<command>" …] "<command>" …
 // --first is for the cheap checks (lint, typecheck): one that fails stops the run before
 // any test starts. check-standards.mjs always goes before them, so nobody can forget it.
+//   node .claude/skills/standards/run-tests.mjs --merge-check [--first "<command>" …] "<full suite>"
 //   node .claude/skills/standards/run-tests.mjs --by <agent> --repeat <n> "<command>"
 //   node .claude/skills/standards/run-tests.mjs --check --by <agent>[,<agent>]
 // A record is tied to the content of the files, not the commit: committing what was
@@ -12,6 +13,11 @@
 // --check exits 0 when the last run on the committed code passed, 1 when it failed, 2
 // when there is none, and 3 when it passed only after failing on that same code (flaky).
 // --repeat runs a command n times to measure a flaky test; it never counts as a run.
+// --merge-check is the one full run of a card, on this machine. It refuses code that isn't
+// committed or is behind origin/main, because that isn't what would reach main. It skips
+// the run when these same commands already passed on these same files and nothing failed on
+// them since. Exits 0 passed (now or before), 1 failed, 2 not run, and 3 flaky: it passed
+// after failing on these files. It says that too without a new run.
 import { spawn, execFileSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,7 +29,7 @@ const TAIL_CHARS = 2000;
 const STANDARDS = 'node .claude/skills/standards/check-standards.mjs';
 
 const git = (cwd, args, env = {}) =>
-  execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 const recordFile = (cwd) => path.join(path.resolve(cwd, git(cwd, ['rev-parse', '--git-common-dir'])), 'teamclaude', 'test-runs.jsonl');
 
@@ -41,6 +47,8 @@ const workingTree = (cwd) => {
     rmSync(dir, { recursive: true, force: true });
   }
 };
+
+const failedTests = (run) => run.commands.filter((c) => c.exit !== 0 && c.command !== STANDARDS);
 
 // Every counted run on exactly these files, oldest first.
 const runsOn = (cwd, tree) => {
@@ -62,7 +70,7 @@ export const lastRun = (cwd, agents) => {
   const at = runs.findLastIndex((run) => agents.includes(run.by));
   if (at < 0) return null;
   // The standards check also reads the glossary, which changes without the code changing.
-  const earlier = runs.slice(0, at).flatMap((run) => run.commands).filter((c) => c.exit !== 0 && c.command !== STANDARDS);
+  const earlier = runs.slice(0, at).flatMap(failedTests);
   const passed = runs[at].commands.filter((c) => c.exit === 0).map((c) => c.command);
   const failedBefore = [...new Map(earlier.filter((c) => passed.includes(c.command)).map((c) => [c.command, c])).values()];
   return { ...runs[at], failedBefore };
@@ -88,7 +96,7 @@ const runCommand = (command, run = command) => new Promise((resolve) => {
 });
 
 const usage = (message) => {
-  console.error(`error: ${message}\nusage: run-tests.mjs --by <agent> --scope <related|everything> [--first "<command>" …] "<command>" …\n       run-tests.mjs --by <agent> --repeat <n> "<command>"\n       run-tests.mjs --check --by <agent>[,<agent>]`);
+  console.error(`error: ${message}\nusage: run-tests.mjs --by <agent> [--first "<command>" …] "<command>" …\n       run-tests.mjs --merge-check [--first "<command>" …] "<full suite>"\n       run-tests.mjs --by <agent> --repeat <n> "<command>"\n       run-tests.mjs --check --by <agent>[,<agent>]`);
   process.exit(2);
 };
 
@@ -103,16 +111,32 @@ const describe = (run) => [
   ...run.failedBefore.map((c) => `\nfailed earlier on this same code:\n$ ${c.command}\n  exit ${c.exit}\n${c.tail.replace(/^/gm, '  | ')}`),
 ].join('\n');
 
+const refuse = (message) => { console.error(`merge check not run: ${message}`); process.exit(2); };
+
+/** The tree a squash merge would put on main. Stops when the files on disk are not that. */
+const requireMergeable = (cwd) => {
+  try { git(cwd, ['fetch', '--quiet', 'origin', 'main']); } catch (error) { refuse(`origin/main could not be fetched, so nobody can tell whether main moved:\n${String(error.stderr).trim()}`); }
+  try { git(cwd, ['merge-base', '--is-ancestor', 'origin/main', 'HEAD']); } catch { refuse('this branch is behind origin/main. Bring main in first: the run has to be on the code that will be on main.'); }
+  const committed = git(cwd, ['rev-parse', 'HEAD^{tree}']);
+  // team/ is the team's own record: a project that tracks it changes it all the time.
+  if (git(cwd, ['diff', '--name-only', committed, workingTree(cwd), '--', ':(top)', ':(top,exclude)team'])) {
+    refuse(`the files on disk are not the committed ones. Commit them, or list a file that isn't the project's in .git/info/exclude:\n${git(cwd, ['status', '--short'])}`);
+  }
+  return committed;
+};
+
 const main = async () => {
   const args = process.argv.slice(2);
-  let by = '', scope = '', check = false, repeat = 0;
+  let by = '', scope = 'related', check = false, repeat = 0;
   const commands = [];
   const first = [];
   while (args.length) {
     const arg = args.shift();
     if (arg === '--by') by = args.shift() ?? '';
-    else if (arg === '--scope') scope = args.shift() ?? '';
+    // 4.0.0 asked for it. An agent that still sends it gets the one scope agents have.
+    else if (arg === '--scope') { if (args.shift() !== 'related') usage('only the merge check runs the full suite (standards, Which tests to run)'); }
     else if (arg === '--check') check = true;
+    else if (arg === '--merge-check') { scope = 'full'; by = 'merge-check'; }
     else if (arg === '--first') first.push(args.shift() ?? usage('--first needs a command'));
     else if (arg === '--repeat') repeat = Number(args.shift());
     else if (arg.startsWith('--')) usage(`unknown flag ${arg}`);
@@ -143,11 +167,22 @@ const main = async () => {
     process.exitCode = failed ? 1 : 0;
     return;
   }
-  if (!['related', 'everything'].includes(scope)) usage('--scope is related or everything');
-  const tree = workingTree(cwd);
+  if (scope === 'full' && !commands.length) usage('--merge-check needs the command of the full suite');
+  const tree = scope === 'full' ? requireMergeable(cwd) : workingTree(cwd);
+  if (scope === 'full') {
+    const wanted = [...first, ...commands];
+    const runs = runsOn(cwd, tree);
+    const at = runs.findLastIndex((run) => run.exit === 0 && wanted.every((w) => run.commands.some((c) => c.command === w)));
+    if (at >= 0 && !runs.slice(at).some((run) => failedTests(run).length)) {
+      const isFlaky = runs.slice(0, at).some((run) => failedTests(run).some((c) => wanted.includes(c.command)));
+      console.log(`ALREADY PASSED${isFlaky ? ' after failing on the same files: flaky' : ''} · by ${runs[at].by} · ${runs[at].commit.slice(0, 7)} · ${runs[at].ts}\nThese are the same files, so the full suite isn't run again.`);
+      process.exitCode = isFlaky ? 3 : 0;
+      return;
+    }
+  }
   const commit = git(cwd, ['rev-parse', 'HEAD']);
-  const results = [];
   const script = fileURLToPath(new URL('./check-standards.mjs', import.meta.url));
+  const results = [];
   for (const [command, run] of [[STANDARDS, `"${process.execPath}" "${script}"`], ...first.map((c) => [c])]) {
     results.push(await runCommand(command, run));
     if (results.at(-1).exit !== 0) break;
@@ -160,10 +195,12 @@ const main = async () => {
   const file = recordFile(cwd);
   mkdirSync(path.dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify(run)}\n`);
-  const failedBefore = runsOn(cwd, tree).some((r) => r.commands.some((c) => c.exit !== 0 && c.command !== STANDARDS && results.some((r) => r.command === c.command)));
+  const failedBefore = runsOn(cwd, tree).some((r) => failedTests(r).some((c) => results.some((r) => r.command === c.command)));
   if (exit === 0 && failedBefore) console.log('\nThis failed before on the same code: it is flaky, not fixed. See standards, Flaky tests.');
   console.log(`\nrecorded: ${exit === 0 ? 'PASSED' : `FAILED (exit ${exit})`} · by ${by} · ${scope} · ${commit.slice(0, 7)}`);
-  process.exitCode = exit;
+  if (scope !== 'full') process.exitCode = exit;
+  else if (exit !== 0) process.exitCode = 1;
+  else process.exitCode = failedBefore ? 3 : 0;
 };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
