@@ -7,7 +7,9 @@
 ### Verified
 - [✓|✗] <story ID> <criterion> — <driver> — <evidence>
 ### UI grading
-- <screen> — DQ <n> · C <n> · Cr <n> · F <n> — <one-line critique | ok>
+- <screen> — DQ <n> · C <n> · Cr <n> · F <n> — <one-line critique | ok> — drawn: <S<n> same | S<n> B<n>, B<n> | S<n> not opened: why | not drawn>
+### Picture pairs   (drawn screens only)
+- S<n> — <path: drawn> — <path: built>
 ### Findings
 - B<n> <severity> — <one-line repro>
 ### Coverage gaps

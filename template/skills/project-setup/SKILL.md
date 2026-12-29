@@ -66,6 +66,9 @@ happens before anyone builds.
 3. **Commit.** New project: the architect's scaffold commit carries the folder, so say so in
    its dispatch. Otherwise a trivial card adds it, left out of lint, format, typecheck and
    the build. A public repo → tell the User first that the design becomes public with it.
+   That card copies the folder from the main checkout into its worktree. Once its branch is
+   pushed, move the main checkout's copy out of the repo (`git restore` the folder if main
+   already had one), or the next sync refuses. Delete what you moved once the card is merged.
 4. **Index.** Dispatch designer (index mode, `model: opus`) in the main checkout → design.md
    ## Screens, plus every conflict and every screen the plan doesn't cover.
 5. **Settle** all of it with the User now, in as few rounds as possible, your recommendation
