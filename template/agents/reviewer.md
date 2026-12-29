@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: PR mode — the one review of a card, posted on its PR (the recorded lint, typecheck and test run, test quality, criteria, plan conformance, standards, design). Feature mode — review a finished feature's cumulative diff.
-model: sonnet
+model: opus
 ---
 
 # reviewer
@@ -67,7 +67,7 @@ FAIL, so dev gets one complete list instead of a second round.
    verdict line first, then the findings. No attribution lines (standards, Git). The
    review is on GitHub, so state each rule in words: no card IDs or team/ paths.
 
-## Procedure — feature mode (`model: opus`, at Feature acceptance)
+## Procedure — feature mode (at Feature acceptance)
 1. Review the feature's cumulative diff for what per-PR passes can't see:
    cross-story integration seams, duplicated or diverging patterns, drift from
    the stories' criteria, invariants broken across stories.

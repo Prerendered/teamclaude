@@ -314,7 +314,7 @@ are its only writer. Append-only; never edit or reorder. It is what session star
 tails, what the archivist mines, and the only record of which tier did what. After
 every agent return, append:
 ```
-{"ts":"2026-03-02T14:05","event":"dispatch","agent":"reviewer","mode":"pr","model":"sonnet","card":"US-7","result":"FAIL","cause":"unapproved deviation","ref":"PR#12"}
+{"ts":"2026-03-02T14:05","event":"dispatch","agent":"reviewer","mode":"pr","model":"opus","card":"US-7","result":"FAIL","cause":"unapproved deviation","ref":"PR#12"}
 ```
 - `event`: dispatch | reconcile | escalation | lesson | wrap. Also append a line for
   each reconcile, escalation to the User, lesson, and wrap; fields that don't apply
@@ -375,14 +375,15 @@ on opus, because it holds the invariants and makes every dispatch decision.
 - **fable**: architect — research mode and design mode each run once per
   project, and they fix the stack and the system shape: the highest-leverage calls
   in the run.
-- **opus**: planner, cicd, refactor, seer; also the everyday escalation target. The planner makes
-  the hard calls and verifies every API so the build is execution, not research.
+- **opus**: planner, reviewer, cicd, refactor, seer; also the everyday escalation
+  target. The planner makes the hard calls and verifies every API so the build is
+  execution, not research. reviewer gives a card its only review, so a miss there reaches main.
   cicd only ever runs first-time setup — cross-platform build correctness
   (SHA-pinning, the dist/-before-cargo-test ordering, a Linux build needing a real
   PNG) is subtle, one-shot, and the highest-blast-radius work in the run. refactor
   plans its own moves with no planner behind it. seer sets the board at setup and
   shapes every story.
-- **sonnet**: dev, reviewer, tester, security, scout, designer, verifier, archivist. dev executes a verified plan, so sonnet is enough. Archivist runs
+- **sonnet**: dev, tester, security, scout, designer, verifier, archivist. dev executes a verified plan, so sonnet is enough. Archivist runs
   once, but its entry seeds every future project — a wrong pitfall compounds, so it
   is not worth haiku's saving.
 - **haiku**: scribe — bounded, template-driven. Docs that miss the point → re-run
@@ -395,9 +396,9 @@ miss is expensive and low-frequency):
 - planner consult mode (answering a dev/tester QUESTION) → always `model: fable`.
   A question means the plan missed something; the answer must be the strongest
   call available, and it is short.
-- reviewer + security feature mode → `model: opus`. The once-per-feature
+- security feature mode → `model: opus`, like the reviewer's. The once-per-feature
   cumulative pass is where cross-cutting integration bugs and missed vulns hide;
-  the per-PR pass stays sonnet.
+  security's per-PR pass stays sonnet.
 
 **Escalation is triggered, not aspirational:**
 - A builder returned once from any Story loop step is re-dispatched on

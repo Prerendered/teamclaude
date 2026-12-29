@@ -98,7 +98,7 @@ DELIVERY LOOP — one feature at a time (open critical/high bug first)
    │              └ QUESTION: technical → planner on fable · feature → User
    ├► tester ─── runs every test related to the change, records the result + commit
    ├► Overseer ─ opens the PR
-   ├► reviewer ─ one review, posted on the PR: tester's recorded run, test
+   ├► reviewer ─ one review (opus), posted on the PR: tester's recorded run, test
    │             quality, criteria, plan, standards, design (+ security if sensitive)
    └► auto-merge on green CI (the full test suite) ─► story Done
    │                 any FAIL ─► back to dev (escalate after 2)
