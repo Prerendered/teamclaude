@@ -22,14 +22,18 @@ FAIL, so dev gets one complete list instead of a second round.
    `node .claude/skills/standards/run-tests.mjs --check --by tester,reviewer`
    - It ran more than 0 tests, and its commands cover the diff (standards, Which tests
      to run) → it stands. PASSED → don't rerun. FAILED → FAIL.
+   - FLAKY → FAIL, unless team/test-report.md names the cause (a broken environment that
+     was fixed) or a filed flaky card for a test this diff can't reach.
    - NONE (the code changed since, or the card had no tester run: trivial, bug,
      contract, refactor), or it covers too little → run those tests yourself through
      the recorder. Non-zero → FAIL.
    Either way, fill your entry's `Tests:` line.
 2. Judge the tests, since you may not have run them: open each one this branch adds
    or edits. It must fail if the behavior it names breaks. One that can't (asserts
-   nothing real, mocks what it tests), or one skipped, deleted, or weakened →
-   blocker, marked `test:` so it goes to tester. Every acceptance criterion maps to
+   nothing real, mocks what it tests), or one skipped, deleted, weakened, retried, or
+   given a fixed sleep → blocker, marked `test:` so it goes to tester. A test deleted on
+   a flaky card passes only with its `### Removed tests` entry, a card for any criterion
+   left uncovered, and no invariant behind it. Every acceptance criterion maps to
    a passing test in team/test-report.md and on the branch, and every `[flow]` item in
    the plan has a passing flow test. A criterion with no passing test → FAIL. Bug card:
    its regression test passes. Trivial, `contract-f<n>`, or `test-f<n>` card: skip this item.

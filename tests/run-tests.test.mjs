@@ -65,6 +65,34 @@ test('one agent\'s run does not count as another\'s, and the latest run wins', (
   assert.equal(check('tester,reviewer').status, 0);
 });
 
+test('a pass after a failure on the same code is flaky, until the code changes', () => {
+  const { repo, commit, record, check } = setUp();
+  const flip = path.join(repo, '..', 'flip');
+  const flaky = `node -e "const f=require('fs'),p='../flip';if(!f.existsSync(p)){f.writeFileSync(p,'');process.exit(1)}"`;
+  assert.equal(record('dev', flaky).status, 1);
+  const second = record('tester', flaky);
+  assert.equal(second.status, 0);
+  assert.match(second.stdout, /flaky, not fixed/);
+  assert.equal(check('tester').status, 3);
+  assert.match(check('tester').stdout, /^FLAKY/);
+  commit('a.txt', '2');
+  assert.doesNotMatch(record('tester', flaky).stdout, /flaky/);
+  assert.equal(check('tester').status, 0);
+  rmSync(flip);
+});
+
+test('repeating a command counts its failures and is never a card\'s run', () => {
+  const { repo, check } = setUp();
+  const repeat = (command, times = '4') => spawnSync(process.execPath, [RUNNER, '--by', 'tester', '--repeat', times, command], { cwd: repo, encoding: 'utf8' });
+  const everySecond = `node -e "const f=require('fs'),p='../n',n=f.existsSync(p)?+f.readFileSync(p):0;f.writeFileSync(p,String(n+1));process.exit(n%2)"`;
+  const run = repeat(everySecond);
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /repeated: 2 of 4 failed/);
+  assert.equal(repeat('echo ok').status, 0);
+  assert.equal(repeat('echo ok', '1').status, 2);
+  assert.equal(check('tester').status, 2);
+});
+
 test('leaves the staged files alone and is visible from another worktree', () => {
   const { repo, git, record } = setUp();
   writeFileSync(path.join(repo, 'c.txt'), 'c');

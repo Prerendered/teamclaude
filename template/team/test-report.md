@@ -11,4 +11,6 @@ Tested: <commit> · <related | everything — why> · <n> passed, <n> failed
 - <failure class considered> — <finding | clear>
 ### Cards filed
 - <B# + severity + one-line repro>
+### Removed tests   (flaky cards only)
+- <test file::case> — checked <what> — failed <n> of 20 — tried <hypotheses> — uncovered: <criterion + B# | none>
 -->

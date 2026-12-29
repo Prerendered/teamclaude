@@ -2,12 +2,14 @@
 // Runs test commands and records the real result against the exact code they ran on,
 // so the next agent can read a result instead of repeating the run.
 //   node .claude/skills/standards/run-tests.mjs --by <agent> --scope <related|everything> "<command>" ["<command>" …]
+//   node .claude/skills/standards/run-tests.mjs --by <agent> --repeat <n> "<command>"
 //   node .claude/skills/standards/run-tests.mjs --check --by <agent>[,<agent>]
 // A record is tied to the content of the files, not the commit: committing what was
 // tested keeps it valid, and any later change to a file makes it stale. Records live
 // in the git folder, shared by every worktree and never committed.
-// --check exits 0 when the last run on the committed code passed, 1 when it failed,
-// and 2 when there is none.
+// --check exits 0 when the last run on the committed code passed, 1 when it failed, 2
+// when there is none, and 3 when it passed only after failing on that same code (flaky).
+// --repeat runs a command n times to measure a flaky test; it never counts as a run.
 import { spawn, execFileSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,15 +39,29 @@ const workingTree = (cwd) => {
   }
 };
 
-/** The last recorded run on the code committed in `cwd` by one of `agents`, or null. */
-export const lastRun = (cwd, agents) => {
+// Every counted run on exactly these files, oldest first.
+const runsOn = (cwd, tree) => {
   const file = recordFile(cwd);
-  if (!existsSync(file)) return null;
-  const tree = git(cwd, ['rev-parse', 'HEAD^{tree}']);
+  if (!existsSync(file)) return [];
   const runs = readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((line) => {
     try { return [JSON.parse(line)]; } catch { return []; }
   });
-  return runs.filter((run) => run.tree === tree && agents.includes(run.by)).at(-1) ?? null;
+  return runs.filter((run) => run.tree === tree);
+};
+
+/**
+ * The last recorded run on the code committed in `cwd` by one of `agents`, or null.
+ * `failedBefore` lists the commands it passed that had failed on the same code, whoever
+ * ran them: nothing changed in between, so the pass proves nothing yet.
+ */
+export const lastRun = (cwd, agents) => {
+  const runs = runsOn(cwd, git(cwd, ['rev-parse', 'HEAD^{tree}']));
+  const at = runs.findLastIndex((run) => agents.includes(run.by));
+  if (at < 0) return null;
+  const earlier = runs.slice(0, at).flatMap((run) => run.commands).filter((c) => c.exit !== 0);
+  const passed = runs[at].commands.filter((c) => c.exit === 0).map((c) => c.command);
+  const failedBefore = [...new Map(earlier.filter((c) => passed.includes(c.command)).map((c) => [c.command, c])).values()];
+  return { ...runs[at], failedBefore };
 };
 
 const runCommand = (command) => new Promise((resolve) => {
@@ -68,24 +84,31 @@ const runCommand = (command) => new Promise((resolve) => {
 });
 
 const usage = (message) => {
-  console.error(`error: ${message}\nusage: run-tests.mjs --by <agent> --scope <related|everything> "<command>" …\n       run-tests.mjs --check --by <agent>[,<agent>]`);
+  console.error(`error: ${message}\nusage: run-tests.mjs --by <agent> --scope <related|everything> "<command>" …\n       run-tests.mjs --by <agent> --repeat <n> "<command>"\n       run-tests.mjs --check --by <agent>[,<agent>]`);
   process.exit(2);
 };
 
+const statusOf = (run) => {
+  if (run.exit !== 0) return 'FAILED';
+  return run.failedBefore.length ? 'FLAKY' : 'PASSED';
+};
+
 const describe = (run) => [
-  `${run.exit === 0 ? 'PASSED' : 'FAILED'} · by ${run.by} · ${run.scope} · ${run.commit.slice(0, 7)} · ${run.ts}`,
+  `${statusOf(run)} · by ${run.by} · ${run.scope} · ${run.commit.slice(0, 7)} · ${run.ts}`,
   ...run.commands.map((c) => `$ ${c.command}\n  exit ${c.exit} · ${c.seconds}s\n${c.tail.replace(/^/gm, '  | ')}`),
+  ...run.failedBefore.map((c) => `\nfailed earlier on this same code:\n$ ${c.command}\n  exit ${c.exit}\n${c.tail.replace(/^/gm, '  | ')}`),
 ].join('\n');
 
 const main = async () => {
   const args = process.argv.slice(2);
-  let by = '', scope = '', check = false;
+  let by = '', scope = '', check = false, repeat = 0;
   const commands = [];
   while (args.length) {
     const arg = args.shift();
     if (arg === '--by') by = args.shift() ?? '';
     else if (arg === '--scope') scope = args.shift() ?? '';
     else if (arg === '--check') check = true;
+    else if (arg === '--repeat') repeat = Number(args.shift());
     else if (arg.startsWith('--')) usage(`unknown flag ${arg}`);
     else commands.push(arg);
   }
@@ -99,12 +122,22 @@ const main = async () => {
       process.exit(2);
     }
     console.log(describe(run));
-    process.exitCode = run.exit === 0 ? 0 : 1;
+    process.exitCode = { PASSED: 0, FAILED: 1, FLAKY: 3 }[statusOf(run)];
     return;
   }
 
-  if (!['related', 'everything'].includes(scope)) usage('--scope is related or everything');
   if (!commands.length) usage('no command to run');
+  if (repeat) {
+    if (!Number.isInteger(repeat) || repeat < 2) usage('--repeat is a number, 2 or more');
+    let failed = 0;
+    for (let i = 0; i < repeat; i++) {
+      for (const command of commands) if ((await runCommand(command)).exit !== 0) { failed++; break; }
+    }
+    console.log(`\nrepeated: ${failed} of ${repeat} failed`);
+    process.exitCode = failed ? 1 : 0;
+    return;
+  }
+  if (!['related', 'everything'].includes(scope)) usage('--scope is related or everything');
   const tree = workingTree(cwd);
   const commit = git(cwd, ['rev-parse', 'HEAD']);
   const results = [];
@@ -114,6 +147,8 @@ const main = async () => {
   const file = recordFile(cwd);
   mkdirSync(path.dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify(run)}\n`);
+  const failedBefore = runsOn(cwd, tree).some((r) => r.commands.some((c) => c.exit !== 0 && commands.includes(c.command)));
+  if (exit === 0 && failedBefore) console.log('\nThis failed before on the same code: it is flaky, not fixed. See standards, Flaky tests.');
   console.log(`\nrecorded: ${exit === 0 ? 'PASSED' : `FAILED (exit ${exit})`} · by ${by} · ${scope} · ${commit.slice(0, 7)}`);
   process.exitCode = exit;
 };

@@ -132,7 +132,13 @@ The dev runs typecheck and the few tests on the files it touched. A change to sh
 runs everything, and so does any change the team can't relate to tests. The commands and
 the links that imports don't show live in `team/architecture.md` `## Tests`.
 
-**Hooks** (`.claude/hooks/`, need Node on the PATH). `guard-git.mjs` blocks git and gh
+**Flaky tests.** A test that fails and then passes on the same code is treated as a bug.
+Nobody reruns it to green, skips it, or adds a sleep, and the test recorder reports such a
+pass as FLAKY. It gets a high bug card, and the tester finds the cause. With no cause
+found, the test is deleted with a written reason and a card for what it covered; one that
+guards an invariant is replaced, never just deleted.
+
+**Hooks** (`.claude/hooks/`, need Node 18 or later on the PATH). `guard-git.mjs` blocks git and gh
 commands that can't be undone (`reset --hard`, `clean -f`, forced pushes, dropped stashes)
 or that skip the merge check (`--no-verify`, `--admin`, a push to main). `check-stop.mjs`
 sends a builder back, three times at most, when it finishes without a passing test run on
@@ -198,7 +204,7 @@ security review that returns no verdict, and for destructive actions.
 | `reviewer` | diff, plan, lessons.md, criteria, test-report.md, standards, architecture.md | review-report.md, PR review comment, bug cards (feature mode) | implements fixes; approves its own PR on GitHub |
 | `security` | PR diff / feature diff, security-standards, architecture.md | security-report.md, PR review comment | implements fixes; passes without a dep check |
 | `designer` | plan.md, architecture.md, design-system, existing UI | design.md, token config | writes business logic; ships a token without rationale |
-| `tester` | story criteria, bug card, or coverage gap, plan test list, lessons.md, code, standards, board-conventions, e2e-verification | tests/ + commits on the story branch, test-report.md, bug-board.md cards | fixes code; deletes failing tests; writes to board.md |
+| `tester` | story criteria, bug card, or coverage gap, plan test list, lessons.md, code, standards, board-conventions, e2e-verification | tests/ + commits on the story branch, test-report.md, bug-board.md cards | fixes code; deletes failing tests (a flaky one only with no cause found and a written reason); writes to board.md |
 | `verifier` | feature criteria, tests/flows/, architecture.md ## Verification, e2e-verification, `.mcp.json` servers, design.md + design-system (UI) | verify-report.md, bug-board.md cards | fixes code; passes a leg nothing exercised |
 | `scribe` | merged code, architecture.md, board.md, plan.md | README.md, docs/ on a docs PR | changes code; documents unbuilt features; links into team/ |
 | `cicd` | plan.md, architecture.md (stack), gh-workflows skill | .github/, branch protection, merge settings | touches application code |

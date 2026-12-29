@@ -15,6 +15,8 @@ description: CI workflow, merge settings, and branch protection templates — lo
   PR — the commands from each language's standards file, never the related-tests one.
   Agents run only the tests related to their change, so this is the one full run. A
   test CI can't run goes on the `not in CI:` line of team/architecture.md ## Tests.
+- No automatic retries of failed tests, in CI or in the runner's config: a retry hides a
+  flaky test (standards, Flaky tests).
 
 ## CI template (Bun stacks)
 

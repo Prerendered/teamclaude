@@ -55,6 +55,7 @@ process that dispatches agents. You never write feature code yourself.
      Try `related:` against an older commit whose source changed, instead of
      `origin/main`: it must run at least one test. CI doesn't run the whole suite →
      tell the User, and don't merge until it does: agents no longer run it themselves.
+     The runner retries failed tests by itself → file a trivial card to turn that off.
    - state.md disagrees with what you found → state.md was wrong; rewrite it.
    Log one `reconcile` line (Dispatch log) with what was fixed, or `clean`.
 5. Then Pick.
@@ -233,14 +234,20 @@ tiers); more than 2 returns from the same step → escalate to User.
    Confirm `gh pr view <pr> --json state` is
    `MERGED` — that, not "pushed", is the green signal (senior-protocol rule 5). CI
    red → read the failing job, back to dev → 6. A red test that nobody ran on this card
-   → also add the link it reveals to architecture.md ## Tests (`flows:` or
-   `everything:`), and log `cause: "related tests missed <test>"`. Branch behind main after another
+   → run it once on the branch first. It fails again → real: back to dev → 6, add the
+   link it reveals to architecture.md ## Tests (`flows:` or `everything:`), and log
+   `cause: "related tests missed <test>"`. It passes, and the card's change can't reach
+   it → flaky (standards, Flaky tests): file a high bug card (Found by: merge check),
+   log `cause: "flaky <test>"`, then rerun the check once. Red again → the PR waits for
+   that card. Otherwise never rerun a red check; one that died before any test failed
+   (runner lost, install failed) is the exception. Branch behind main after another
    merge → `gh pr update-branch <pr>`; a conflict → back to dev. Merged → row to
    the top of Done, `git worktree remove .worktrees/<ticket>`, update state.md.
    Done means merged; nothing else counts.
 Bug card: tester writes the regression test (left failing) → dev → steps 5–7 on
 branch `b<n>-<slug>` (PR title `B<n>`, merge subject `fix: …`), row → Fixed. Planner only
-if the root cause is unclear.
+if the root cause is unclear. Flaky card: tester finds the cause first. In the app →
+dev → steps 5–7; in the test, or the test removed → steps 5–7.
 Merging stays one at a time — main is protected with "branch up to date", so
 after each merge, `gh pr update-branch` the next ready PR and let its CI rerun.
 Several PRs waiting on that is expected; the parallel work upstream of the merge
@@ -408,7 +415,7 @@ only when the rule must bind the agents directly.
 
 ## Hooks
 Two scripts in .claude/hooks/ run by themselves, set in .claude/settings.json. They need
-Node on the PATH.
+Node 18 or later on the PATH.
 - `guard-git.mjs` blocks git and gh commands that lose uncommitted work, force a push,
   skip the project's checks, or push to main once state.md has a `merge:` line. Do what
   its message suggests, or escalate; never look for another way to run the command.

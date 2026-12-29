@@ -321,6 +321,21 @@ not in CI: <tests CI can't run, and why> | none
 screen depends on, a translation file, a feature that another feature's flow passes
 through.
 
+### Flaky tests
+
+A test that fails and then passes on the same code is flaky, and flaky is a bug.
+
+- Never run a failing test again to get a pass. The recorder reports a pass that follows
+  a failure on the same code as FLAKY, and the reviewer fails it until the cause is
+  written down. A broken environment (a missing install, a busy port) is a cause: fix it,
+  say so in your report, run again.
+- Never skip it, loosen it, raise its timeout to hide it, add a fixed sleep, or turn on
+  the runner's retries. Wait for the condition itself: the element, the response, the event.
+- Usual causes: work nobody awaited, state shared between tests, their order, the real
+  clock, unseeded random data, a fixed port, a real network call.
+- The card's change can reach the test → the card fixes it. Otherwise it gets its own bug
+  card, severity high, and tester works it (tester.md, Flaky card).
+
 ## Git
 
 Branches: the ticket — `us-<n>-<slug>` (story), `b<n>-<slug>` (bug), `contract-f<n>` (a feature's types and constants), `docs-f<n>` (feature docs), `test-f<n>` (a feature's coverage gaps); kebab-case. One ticket per branch. Branch off `origin/main` only. Deleted on merge. Never commit directly to `main`.

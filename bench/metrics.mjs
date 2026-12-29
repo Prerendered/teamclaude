@@ -36,6 +36,6 @@ const date = new Date().toISOString().slice(0, 10);
 
 console.log(`| ${[
   version, date, `${hours.toFixed(1)}h`, dispatches.length, count('escalation'), tierEscalations,
-  bugs('tester'), bugs('reviewer'), bugs('security'), bugs('e2e gate'), bugs('session start'), bugs('User'),
+  bugs('tester'), bugs('reviewer'), bugs('security'), bugs('e2e gate'), bugs('session start'), bugs('merge check'), bugs('User'),
   count('lesson'), '', '',
 ].join(' | ')} |`);

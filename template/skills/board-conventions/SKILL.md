@@ -61,10 +61,10 @@ status; Fixed newest-first). Columns:
 
 - ID: `B1`, `B2`, … — never reused; the branch is `b<n>-<slug>`.
 - Severity: critical (data loss, crash or invariant broken in a core flow) / high
-  (core flow broken, Done story's criterion fails) / medium (secondary flow broken
+  (core flow broken, Done story's criterion fails, or a flaky test: it can block any merge) / medium (secondary flow broken
   or workaround exists) / low (cosmetic, edge case).
 - Open rows sorted by severity, then ID.
-- Found by: tester / reviewer / security / e2e gate / session start / User.
+- Found by: tester / reviewer / security / e2e gate / session start / merge check / User.
 - Story: the ID of the story it breaks, or `—`.
 - Repro: one line — the exact input or steps and the observed vs expected result.
 
