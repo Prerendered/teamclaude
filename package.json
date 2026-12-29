@@ -11,6 +11,9 @@
     "template/",
     "install.sh"
   ],
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  },
   "engines": {
     "node": ">=16.7"
   }

@@ -41,4 +41,6 @@ thresholds are starting estimates, not measurements: replace them as runs accumu
 | dispatch log | no single record of what ran, on which tier | — | keep; model-independent |
 | Intake, Onboarding, and Setup in the `project-setup` skill, read on demand | instructions every session and agent loads, though a project needs them once | the Overseer acts on one of those phases without reading the file (its transcript shows no read) | move the text back into CLAUDE.md |
 | lessons loop | agents repeating a mistake a fresh context can't remember | lessons stop recurring, and new lines add nothing a plan already had | keep the file for the User-found bugs only |
+| `guard-git.mjs` hook | a written rule that a long session can forget, for mistakes nobody can undo | — | keep; model-independent. A command it blocks wrongly → narrow the rule |
+| `check-stop.mjs` hook | a builder reporting done with red or missing tests | it never sends anyone back over a project | remove it; tester and the merge check still follow |
 | archivist and repertoire | nothing carries over between projects | — | keep; model-independent |

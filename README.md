@@ -21,7 +21,7 @@ Ask Claude Code to follow these steps. They work for a new project or one alread
 
 The clone never touches your project; only the installer writes to it. Anything it replaces or removes that differs from the new version is first copied to `.teamclaude-backup/<timestamp>/` (gitignored), and a changed `CLAUDE.md` also to `CLAUDE.md.bak`.
 
-The install lays the team into `./.claude/`, `CLAUDE.md`, and `team/`.
+The install lays the team into `./.claude/` (with two hooks in `settings.json`), `CLAUDE.md`, and `team/`.
 `team/` is the team's local working state (plan, boards, reports, story plans, and `log.jsonl`, the run's append-only trace) and is added
 to `.gitignore` so it never reaches your remote — pass `--track-team` to commit it.
 `.worktrees/` (one checkout per story in flight) is always ignored.
@@ -35,9 +35,10 @@ The **stack is chosen at the Tech gate** (the architect researches options, you 
 | `--force` | `init` only. Reinstall over an existing `.claude/` directory. |
 | `--dry-run` | List what would be added, replaced, removed, and backed up. Writes nothing. |
 
-**Updating** an existing install replaces the template's agents, skills, and `CLAUDE.md`
-(with the backups above), seeds any new `team/` stubs, and leaves `.claude/settings.json`,
-your own agents/skills, and existing `team/` artifacts untouched. The bash installer's
+**Updating** an existing install replaces the template's agents, skills, hooks, and
+`CLAUDE.md` (with the backups above), adds the team's hooks to `.claude/settings.json`,
+and seeds any new `team/` stubs. Everything else in `settings.json`, your own
+agents/skills/hooks, and existing `team/` artifacts stay untouched. The bash installer's
 equivalent is `--update`. Coming from before v4.0, the next session adds a `## Tests` block
 to `team/architecture.md`; check that your CI runs the whole test suite, because agents
 no longer do.
@@ -63,7 +64,7 @@ node ../teamclaude/bin/cli.mjs init
 > won't serve private content, so the `curl | bash` one-liner is public-only.
 
 The bash installer (`install.sh -h`) additionally takes `--version <tag>` and `--local`.
-It copies `agents/` and `skills/` into `./.claude/`, the Overseer `CLAUDE.md` into the
+It copies `agents/`, `skills/`, and `hooks/` into `./.claude/`, the Overseer `CLAUDE.md` into the
 repo root, seeds `team/` stubs (never clobbering existing project state), and stamps the
 installed version into `team/state.md`.
 
@@ -130,6 +131,14 @@ reruns only if the code changed since. The dev runs typecheck and the few tests 
 files it touched. A change to shared code (database, contracts, common components, config)
 runs everything, and so does any change the team can't relate to tests. The commands and
 the links that imports don't show live in `team/architecture.md` `## Tests`.
+
+**Hooks** (`.claude/hooks/`, need Node on the PATH). `guard-git.mjs` blocks git and gh
+commands that can't be undone (`reset --hard`, `clean -f`, forced pushes, dropped stashes)
+or that skip the merge check (`--no-verify`, `--admin`, a push to main). `check-stop.mjs`
+sends a builder back, three times at most, when it finishes without a passing test run on
+its code; it reads the recorded result and runs no tests. Both read text, so treat them as
+a safety net and not a security boundary. To run a blocked command yourself, use a normal
+terminal. To turn hooks off, set `"disableAllHooks": true` in `.claude/settings.json`.
 
 **End-to-end verification** (`e2e-verification` skill) runs in three layers:
 1. **Flow tests in code**, every story, in CI: tests that replay a whole user flow through

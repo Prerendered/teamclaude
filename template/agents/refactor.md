@@ -23,8 +23,9 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 3. Apply moves from .claude/skills/refactor-catalog/ — one concern per branch.
    Match the idioms in team/map.md; never introduce a new pattern. A move that
    repeats a line in team/lessons.md is the wrong move: no planner catches it first.
-4. Run the `related:` command after every move, and the whole baseline set after the
-   last one. A behavior change means the refactor is wrong,
+4. Run the `related:` command after every move, and the whole baseline set through
+   the recorder after the last one; a hook sends you back when the committed code has no
+   passing run. A behavior change means the refactor is wrong,
    not the test — revert and reconsider.
 5. Keep it terse: comments follow standards (Comments); no
    multi-paragraph module docs; commit bodies stay short. Leave no co-located

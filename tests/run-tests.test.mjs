@@ -1,0 +1,109 @@
+// A recorded run counts only for the exact files it ran on, and the builder check reads it.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const RUNNER = fileURLToPath(new URL('../template/skills/standards/run-tests.mjs', import.meta.url));
+const CHECK = fileURLToPath(new URL('../template/hooks/check-stop.mjs', import.meta.url));
+const roots = [];
+after(() => roots.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+const setUp = () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'runner-'));
+  roots.push(root);
+  const repo = path.join(root, 'my repo');
+  mkdirSync(repo);
+  const git = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo, encoding: 'utf8' });
+  const commit = (file, text) => { writeFileSync(path.join(repo, file), text); git('add', '-A'); git('commit', '-q', '-m', 'x'); };
+  git('init', '-q', '-b', 'main');
+  commit('a.txt', '1');
+  const record = (by, ...commands) => spawnSync(process.execPath, [RUNNER, '--by', by, '--scope', 'related', ...commands], { cwd: repo, encoding: 'utf8' });
+  const check = (by) => spawnSync(process.execPath, [RUNNER, '--check', '--by', by], { cwd: repo, encoding: 'utf8' });
+  let agents = 0;
+  const newAgent = (prompt = `Task: x\nWorkdir: ${repo}  (the story worktree)\nBranch: us-1`) => {
+    const transcript = path.join(root, `agent-${++agents}.jsonl`);
+    writeFileSync(transcript, `${JSON.stringify({ type: 'user', message: { role: 'user', content: prompt } })}\n`);
+    const id = `test-${process.pid}-${path.basename(root)}-${agents}`;
+    return (message = 'DEV — US-1') => spawnSync(process.execPath, [CHECK], {
+      encoding: 'utf8',
+      input: JSON.stringify({ hook_event_name: 'SubagentStop', agent_type: 'dev', agent_id: id, agent_transcript_path: transcript, last_assistant_message: message, cwd: root }),
+    });
+  };
+  return { repo, git, commit, record, check, newAgent };
+};
+
+test('passes the real exit code through and stops nothing on the first failure', () => {
+  const { record, check } = setUp();
+  const run = record('tester', 'echo one', 'exit 3', 'echo three');
+  assert.equal(run.status, 3);
+  assert.match(run.stdout, /three/);
+  assert.equal(check('tester').status, 1);
+  assert.match(check('tester').stdout, /^FAILED/);
+});
+
+test('a pass stays valid when the tested files are committed, and is stale after a change', () => {
+  const { repo, git, commit, record, check } = setUp();
+  writeFileSync(path.join(repo, 'b.txt'), 'new and untracked');
+  assert.equal(record('tester', 'echo ok').status, 0);
+  assert.equal(check('tester').status, 2, 'the commit does not hold b.txt yet');
+  git('add', '-A'); git('commit', '-q', '-m', 'x');
+  assert.equal(check('tester').status, 0);
+  commit('a.txt', '2');
+  assert.equal(check('tester').status, 2);
+});
+
+test('one agent\'s run does not count as another\'s, and the latest run wins', () => {
+  const { record, check } = setUp();
+  record('dev', 'echo ok');
+  assert.equal(check('tester,reviewer').status, 2);
+  record('tester', 'exit 1');
+  record('reviewer', 'echo ok');
+  assert.equal(check('tester,reviewer').status, 0);
+});
+
+test('leaves the staged files alone and is visible from another worktree', () => {
+  const { repo, git, record } = setUp();
+  writeFileSync(path.join(repo, 'c.txt'), 'c');
+  record('dev', 'echo ok');
+  assert.equal(git('status', '--porcelain').stdout.trim(), '?? c.txt');
+  git('add', '-A'); git('commit', '-q', '-m', 'x');
+  git('worktree', 'add', '-q', '--detach', '../wt');
+  assert.equal(spawnSync(process.execPath, [RUNNER, '--check', '--by', 'dev'], { cwd: path.join(repo, '../wt') }).status, 0);
+});
+
+test('refuses a run with no command or no scope', () => {
+  const { repo, record } = setUp();
+  assert.equal(record('dev').status, 2);
+  assert.equal(spawnSync(process.execPath, [RUNNER, '--by', 'dev', 'echo'], { cwd: repo }).status, 2);
+});
+
+test('a builder with passing tests may finish', () => {
+  const { record, newAgent } = setUp();
+  record('dev', 'echo ok');
+  assert.equal(newAgent()().status, 0);
+});
+
+test('a builder with failing or missing tests goes back, three times at most', () => {
+  const { record, newAgent } = setUp();
+  const stop = newAgent();
+  assert.equal(stop().status, 2);
+  assert.match(stop().stderr, /no recorded test run/);
+  record('dev', 'echo broken && exit 1');
+  const third = stop();
+  assert.equal(third.status, 2);
+  assert.match(third.stderr, /broken/);
+  const fourth = stop();
+  assert.equal(fourth.status, 0);
+  assert.match(JSON.parse(fourth.stdout).systemMessage, /without passing tests/);
+});
+
+test('a question, or a dispatch it cannot place, is never held back', () => {
+  const { newAgent } = setUp();
+  assert.equal(newAgent()('QUESTION — technical — the old test contradicts the plan').status, 0);
+  assert.equal(newAgent('Task: no worktree named').status ?? newAgent('Task: no worktree named')().status, 0);
+  assert.equal(spawnSync(process.execPath, [CHECK], { input: '' }).status, 0);
+});

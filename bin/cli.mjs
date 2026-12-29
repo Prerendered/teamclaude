@@ -2,15 +2,16 @@
 // teamclaude CLI — installs or updates the team template in the current project.
 //   bunx github:Prerendered/teamclaude init   [--stack next-convex] [--repertoire <url>] [--track-team] [--force] [--dry-run]
 //   bunx github:Prerendered/teamclaude update [--stack next-convex] [--repertoire <url>] [--track-team] [--dry-run]
-// Only template-owned paths are ever removed: .claude/settings.json, a project's
-// own agents/skills, and everything outside .claude/ survive both commands. A
-// template-owned path that differs from this version is backed up before it goes.
+// Only template-owned paths are ever removed: a project's own agents, skills and hooks,
+// and everything outside .claude/, survive both commands. .claude/settings.json only
+// gains the team's hooks. A template-owned path that differs from this version is backed up before it goes.
 // Cross-platform (no bash). Keep the install logic in sync with install.sh.
 import { promises as fs } from 'node:fs';
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { applySettings, planSettings } from './merge-settings.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -18,6 +19,8 @@ const TEMPLATE = path.join(ROOT, 'template');
 const SCAFFOLDED = ['next-convex', 'tauri', 'expo', 'extension'];
 const VERSION = `v${JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version}`;
 const BACKUP_ROOT = '.teamclaude-backup';
+const KINDS = ['agents', 'skills', 'hooks'];
+const SETTINGS = '.claude/settings.json';
 
 const fail = (msg) => { console.error(`error: ${msg}`); process.exit(1); };
 const usage = () =>
@@ -27,9 +30,9 @@ const usage = () =>
 Commands:
   init                Install the team into a project that has none.
   update              Refresh an existing install to ${VERSION}. Replaces the
-                      template's agents, skills, and CLAUDE.md; leaves your
-                      .claude/settings.json, project-local agents/skills, and
-                      team/ artifacts untouched.
+                      template's agents, skills, hooks, and CLAUDE.md, and adds its
+                      hooks to .claude/settings.json; leaves the rest of that file,
+                      project-local agents/skills/hooks, and team/ artifacts untouched.
 
 Anything replaced or removed that differs from ${VERSION} is first copied to
 ${BACKUP_ROOT}/<timestamp>/, and a changed CLAUDE.md also to CLAUDE.md.bak.
@@ -100,6 +103,12 @@ const syncTree = async (name) => {
   return present.filter((e) => !owned.includes(e)).map((e) => `${name}/${e}`);
 };
 
+const syncTemplate = async () => {
+  const preserved = [];
+  for (const kind of KINDS) preserved.push(...(await syncTree(kind)));
+  return preserved;
+};
+
 const isPruned = (entry, chosen) => Boolean(chosen) && entry.startsWith('scaffold-') && entry !== `scaffold-${chosen}`;
 
 // Stack decided up front → keep only its scaffold. Omitted → keep all; the Tech gate picks.
@@ -142,8 +151,8 @@ const sameTree = async (a, b) => {
 
 // What this run would do. Read-only: --dry-run prints it, a real run backs up from it.
 const planInstall = async () => {
-  const plan = { add: [], replace: [], remove: [], seed: [], backup: [], ignore: [], same: 0 };
-  for (const kind of ['agents', 'skills']) {
+  const plan = { add: [], replace: [], merge: [], remove: [], seed: [], backup: [], ignore: [], same: 0 };
+  for (const kind of KINDS) {
     for (const entry of await fs.readdir(path.join(TEMPLATE, kind))) {
       const to = `.claude/${kind}/${entry}`;
       const exists = existsSync(to);
@@ -159,6 +168,10 @@ const planInstall = async () => {
   if (!existsSync('CLAUDE.md')) plan.add.push('CLAUDE.md');
   else if (await sameTree(path.join(TEMPLATE, 'CLAUDE.md'), 'CLAUDE.md')) plan.same++;
   else { plan.replace.push('CLAUDE.md'); plan.backup.push('CLAUDE.md'); }
+  plan.settings = planSettings(path.join(TEMPLATE, 'settings.json'), SETTINGS);
+  if (plan.settings.status === 'add') plan.add.push(SETTINGS);
+  if (plan.settings.status === 'merge') { plan.merge.push(`${SETTINGS} (the team's hooks)`); plan.backup.push(SETTINGS); }
+  if (plan.settings.status === 'same') plan.same++;
   for (const f of await fs.readdir(path.join(TEMPLATE, 'team'))) {
     if (!existsSync(path.join('team', f))) plan.seed.push(`team/${f}`);
   }
@@ -171,12 +184,20 @@ const printPlan = (plan) => {
   const list = (label, items) => items.forEach((item) => console.log(`  ${label.padEnd(8)}${item}`));
   list('add', plan.add);
   list('replace', plan.replace);
+  list('merge', plan.merge);
   list('remove', plan.remove);
   list('seed', plan.seed);
   list('backup', plan.backup);
   list('ignore', plan.ignore);
   console.log(`${plan.same} template entries already match. team/state.md gets the version stamp.`);
   if (plan.backup.length) console.log(`Backups would go to ${BACKUP_ROOT}/<timestamp>/.`);
+  reportSettings(plan.settings);
+};
+
+const reportSettings = ({ status }) => {
+  if (status !== 'unreadable') return;
+  console.log(`note: ${SETTINGS} isn't plain JSON, so it was left alone and the team's hooks are not active.`);
+  console.log(`      Copy the "hooks" block from ${path.join(TEMPLATE, 'settings.json')} into it by hand.`);
 };
 
 const backUp = async (paths) => {
@@ -286,7 +307,8 @@ const init = async () => {
   const plan = await planInstall();
   if (dryRun) { printPlan(plan); return; }
   const backupDir = await backUp(plan.backup);
-  const preserved = [...(await syncTree('agents')), ...(await syncTree('skills'))];
+  const preserved = await syncTemplate();
+  applySettings(plan.settings, SETTINGS);
   await pruneScaffolds(stack);
   const overseerChanged = await writeOverseer();
   await seedTeam();
@@ -303,6 +325,7 @@ const init = async () => {
   reportBackup(backupDir, plan.backup, overseerChanged);
   reportTeam();
   reportPreserved(preserved);
+  reportSettings(plan.settings);
   console.log("Open Claude Code and say 'new project' to start intake.");
 };
 
@@ -318,20 +341,22 @@ const update = async () => {
   const plan = await planInstall();
   if (dryRun) { printPlan(plan); return; }
   const backupDir = await backUp(plan.backup);
-  const preserved = [...(await syncTree('agents')), ...(await syncTree('skills'))];
+  const preserved = await syncTemplate();
+  applySettings(plan.settings, SETTINGS);
   await pruneScaffolds(stack);
   const overseerChanged = await writeOverseer();
   const seeded = await seedTeam();
   await stampState();
   await syncGitignore(plan.backup.length > 0);
 
-  console.log(`teamclaude ${from} → ${VERSION}. Refreshed: .claude/agents, .claude/skills, CLAUDE.md.`);
+  console.log(`teamclaude ${from} → ${VERSION}. Refreshed: .claude/agents, .claude/skills, .claude/hooks, CLAUDE.md.`);
   console.log(stack ? `stack: ${stack} (from team/state.md unless overridden).` : 'stack: unset — all scaffold skills kept.');
   reportBackup(backupDir, plan.backup, overseerChanged);
   if (seeded.length) console.log(`new team/ stubs added: ${seeded.join(', ')}`);
   reportTeam();
   reportPreserved(preserved);
-  console.log('Existing team/ artifacts and .claude/settings.json were not touched.');
+  reportSettings(plan.settings);
+  console.log('Existing team/ artifacts were not touched.');
 };
 
 (cmd === 'init' ? init() : update()).catch((e) => fail(e.message));

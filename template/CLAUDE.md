@@ -406,6 +406,16 @@ additions to lean, bind-behavior rules — prose there is paid for on every call
 Extending the framework: default new governance to CLAUDE.md; touch the skills
 only when the rule must bind the agents directly.
 
+## Hooks
+Two scripts in .claude/hooks/ run by themselves, set in .claude/settings.json. They need
+Node on the PATH.
+- `guard-git.mjs` blocks git and gh commands that lose uncommitted work, force a push,
+  skip the project's checks, or push to main once state.md has a `merge:` line. Do what
+  its message suggests, or escalate; never look for another way to run the command.
+- `check-stop.mjs` sends dev or refactor back, three times at most, while its last
+  recorded run on the committed code isn't passing. One that returns without a passing
+  run anyway → a FAIL of step 3: don't resume tester on it.
+
 ## Lessons loop
 team/lessons.md is the project's short-term memory of what went wrong — the rules
 the next planner and dev must not have to rediscover. The Overseer is its only

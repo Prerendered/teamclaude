@@ -49,7 +49,8 @@ verified every API in the plan — use them as written.
    multi-paragraph module docs.
 6. Run the post-change checklist from .claude/skills/standards/ and fix
    violations inline.
-7. Commit per standards (Git) (`feat: …`; fix-ups after a FAIL are `fix: …`) and
+7. Changed anything since the run in step 4 → run it again; a hook sends you back when
+   the committed code has no passing run. Commit per standards (Git) (`feat: …`; fix-ups after a FAIL are `fix: …`) and
    push the branch.
 
 ## Done when
