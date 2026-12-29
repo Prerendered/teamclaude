@@ -56,7 +56,8 @@ budget: 6 options per use case, verified with 1–2 current sources each.
 5. Write team/architecture.md: ## Stack (the User's choices, plus the
    `Languages:` line agents load standards by), ## Glossary (one name per domain
    concept in plan.md, with banned synonyms — the names parallel agents must
-   share), ## Conventions for any language without a standards file (translate
+   share; a script rejects the `banned:` ones, so a synonym that this code also needs in
+   its ordinary meaning goes under `judge:`), ## Conventions for any language without a standards file (translate
    the core standards once, with native ✗/✓ examples), invariants
    (carried verbatim from plan.md ## Invariants — the whole-system rules every
    flow must respect), flows, patterns, structure, Decisions. Every chosen tech

@@ -3,7 +3,7 @@
 // so the next agent can read a result instead of repeating the run.
 //   node .claude/skills/standards/run-tests.mjs --by <agent> --scope <related|everything> [--first "<command>" …] "<command>" …
 // --first is for the cheap checks (lint, typecheck): one that fails stops the run before
-// any test starts.
+// any test starts. check-standards.mjs always goes before them, so nobody can forget it.
 //   node .claude/skills/standards/run-tests.mjs --by <agent> --repeat <n> "<command>"
 //   node .claude/skills/standards/run-tests.mjs --check --by <agent>[,<agent>]
 // A record is tied to the content of the files, not the commit: committing what was
@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const TAIL_LINES = 15;
 const TAIL_CHARS = 2000;
+const STANDARDS = 'node .claude/skills/standards/check-standards.mjs';
 
 const git = (cwd, args, env = {}) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -60,15 +61,16 @@ export const lastRun = (cwd, agents) => {
   const runs = runsOn(cwd, git(cwd, ['rev-parse', 'HEAD^{tree}']));
   const at = runs.findLastIndex((run) => agents.includes(run.by));
   if (at < 0) return null;
-  const earlier = runs.slice(0, at).flatMap((run) => run.commands).filter((c) => c.exit !== 0);
+  // The standards check also reads the glossary, which changes without the code changing.
+  const earlier = runs.slice(0, at).flatMap((run) => run.commands).filter((c) => c.exit !== 0 && c.command !== STANDARDS);
   const passed = runs[at].commands.filter((c) => c.exit === 0).map((c) => c.command);
   const failedBefore = [...new Map(earlier.filter((c) => passed.includes(c.command)).map((c) => [c.command, c])).values()];
   return { ...runs[at], failedBefore };
 };
 
-const runCommand = (command) => new Promise((resolve) => {
+const runCommand = (command, run = command) => new Promise((resolve) => {
   const started = Date.now();
-  const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(run, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   const keep = (stream) => (chunk) => {
     stream.write(chunk);
@@ -145,8 +147,9 @@ const main = async () => {
   const tree = workingTree(cwd);
   const commit = git(cwd, ['rev-parse', 'HEAD']);
   const results = [];
-  for (const command of first) {
-    results.push(await runCommand(command));
+  const script = fileURLToPath(new URL('./check-standards.mjs', import.meta.url));
+  for (const [command, run] of [[STANDARDS, `"${process.execPath}" "${script}"`], ...first.map((c) => [c])]) {
+    results.push(await runCommand(command, run));
     if (results.at(-1).exit !== 0) break;
   }
   if (results.every((r) => r.exit === 0)) {
@@ -157,7 +160,7 @@ const main = async () => {
   const file = recordFile(cwd);
   mkdirSync(path.dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify(run)}\n`);
-  const failedBefore = runsOn(cwd, tree).some((r) => r.commands.some((c) => c.exit !== 0 && results.some((r) => r.command === c.command)));
+  const failedBefore = runsOn(cwd, tree).some((r) => r.commands.some((c) => c.exit !== 0 && c.command !== STANDARDS && results.some((r) => r.command === c.command)));
   if (exit === 0 && failedBefore) console.log('\nThis failed before on the same code: it is flaky, not fixed. See standards, Flaky tests.');
   console.log(`\nrecorded: ${exit === 0 ? 'PASSED' : `FAILED (exit ${exit})`} · by ${by} · ${scope} · ${commit.slice(0, 7)}`);
   process.exitCode = exit;

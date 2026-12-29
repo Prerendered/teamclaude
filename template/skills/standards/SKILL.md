@@ -20,13 +20,33 @@ ecosystem's official style guide, with native ✗/✓ examples in the language f
 format. Agents use that one translation; never re-translate per task.
 
 Tooling first: every rule a linter, formatter, or compiler can check is enforced
-by config and CI (each language file lists them). The prose rules are the ones no
-tool can check — those are what review is for.
+by config and CI (each language file lists them). `check-standards.mjs`, beside this
+file, checks the rules below that linters don't know, on the lines and files a branch
+adds. It runs by itself at the start of every recorded run (Which tests to run) and in
+the merge check, so nobody checks these by eye:
+
+| Rule | What it catches |
+|---|---|
+| `names` | a banned glossary synonym in a declared name or a new file's name (local only: the glossary isn't in the repo) |
+| `types`, `constants` | one declared outside its home folder: TypeScript types and constants, C# enums, records and public constants, Rust constants |
+| `readme` | a new top-level folder in `src/` or `tests/`, or a new `src/features/<domain>/`, with no README.md |
+| `header` | a new file in `src/` that doesn't open with its purpose line |
+| `length` | a component file that passes 150 lines |
+| `comments` | a comment naming a card, story, bug, criterion or team/ file |
+| `tests`, `todo` | a test beside its source; a TODO with no owner |
+
+It says something right is wrong → never bend the code to please it. Return a
+`technical` QUESTION: the Overseer moves the word to `judge:` in the glossary, or adds a
+line to `.claude/standards-exceptions.json` with the path, the rules, and why.
+
+The prose rules that are left are the ones no tool can check — those are what review is
+for.
 
 ## Naming
 
 - Names come from team/architecture.md ## Glossary. One name per domain concept,
-  everywhere — code, tests, branches, commits. A banned synonym is a defect. A
+  everywhere — code, tests, branches, commits. A banned synonym is a defect; one
+  listed under `judge:` is also an ordinary word in this code, so the reviewer decides. A
   new domain concept is proposed in the plan, never invented in code.
 - Casing follows the language file.
 - Functions: verb + noun, no abbreviations. The verb says what happens:
@@ -228,8 +248,8 @@ src/constants/user.ts
 
 - File name = the glossary domain. A type or constant used across domains goes in
   the domain that owns the concept, never copied into the other.
-- The one exception: a component's own props type stays at the top of its
-  component file — it changes with the component and nothing else uses it.
+- The one exception: a component's own props type, or a hook's own result type, stays at
+  the top of its file — it changes with the component or hook and nothing else uses it.
 - A generic utility type that ships with its functions (e.g. `Result` with
   `ok`/`err`) lives with them in `lib/`.
 - No magic numbers or strings in code — a constant with a why-comment at its
@@ -304,9 +324,11 @@ using the `Tests:` block of your dispatch:
 - Tests listed under `not in CI:` run on every card, because no later check runs them.
 - Run them through the recorder, from `Workdir`, so nobody has to repeat the run:
   `node .claude/skills/standards/run-tests.mjs --by <your agent name> --scope <related|everything> --first "<lint + format check>" --first "<typecheck>" "<test command>" …`
-  The `--first` checks take seconds, and one that fails stops the run before the tests.
+  The standards check goes first by itself. It and the `--first` checks take seconds, and
+  one that fails stops the run before the tests.
   It exits with the tests' real exit code and ties the result to the exact code. No
-  Node on this machine → run the commands directly and report the result yourself.
+  Node on this machine → run the commands directly, check the script's rules (top of this
+  file) by eye, and report the result yourself.
 
 The block is team/architecture.md ## Tests:
 
@@ -365,16 +387,17 @@ Author: the User's own git and gh identity. No `Co-Authored-By` trailers and no 
 Run after every code addition or edit. Fix violations inline — never report and
 leave for the user.
 
-1. **Tooling** — the language file's lint + format check, exit 0. This covers
+1. **Tooling** — the language file's lint + format check and
+   `node .claude/skills/standards/check-standards.mjs`, exit 0. These cover
    every mechanical rule; don't re-check those by eye.
 2. **Self-review** — what no tool checks:
 
 ```
-Names: glossary terms only, no banned synonyms; verb+noun functions; boolean prefixes
-Comments: why-not-what; inline = one line; longer → doc comment (3 inline max without one); none where the code says it; readable with only the repo: no reference to a card, criterion, plan, or team/ file, no memory addresses; no changelog, reviewer notes, commented-out code
-Header: one purpose line present
-Layout: new or reshaped folder has its README, updated in this PR
-Types/constants: only in types/ and constants/ domain files (props excepted); none duplicated; no magic numbers
+Names: glossary terms only, `judge:` words used right; verb+noun functions; boolean prefixes
+Comments: why-not-what; inline = one line; longer → doc comment (3 inline max without one); none where the code says it; readable with only the repo: no decision or plan it can't show, no memory addresses; no changelog, reviewer notes, commented-out code
+Header: the line says why the file exists
+Layout: a reshaped folder's README updated in this PR; a new one says what belongs there
+Types/constants: in the right domain's file; none duplicated; no magic numbers
 Design: one job per file/function; no speculative abstraction; boundary input validated
 Errors: the language file's error model; nothing swallowed silently
 Tests: the tests your role runs pass; none deleted or weakened (authoring: tester)

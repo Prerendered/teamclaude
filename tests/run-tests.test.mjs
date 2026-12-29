@@ -145,3 +145,31 @@ test('a question, or a dispatch it cannot place, is never held back', () => {
   assert.equal(newAgent('Task: no worktree named').status ?? newAgent('Task: no worktree named')().status, 0);
   assert.equal(spawnSync(process.execPath, [CHECK], { input: '' }).status, 0);
 });
+
+test('the standards check runs first by itself, reads the main checkout\'s glossary, and stops the tests', () => {
+  const { repo, git, commit, record, check } = setUp();
+  commit('.gitignore', '/team/\n/.worktrees/\n');
+  mkdirSync(path.join(repo, 'team'));
+  writeFileSync(path.join(repo, 'team', 'architecture.md'), '## Glossary\nWorkout — a planned set · banned: routine\n');
+  git('worktree', 'add', '-q', '-b', 'us-1', '.worktrees/us-1');
+  const worktree = path.join(repo, '.worktrees', 'us-1');
+  const run = (...args) => spawnSync(process.execPath, [RUNNER, '--by', 'dev', ...args], { cwd: worktree, encoding: 'utf8' });
+  const save = (text) => {
+    writeFileSync(path.join(worktree, 'a.ts'), text);
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-am', 'x'], { cwd: worktree });
+  };
+  writeFileSync(path.join(worktree, 'a.ts'), '');
+  git('-C', worktree, 'add', '-A');
+  save('const routine = 1\n');
+  const red = run('--scope', 'related', 'echo tests-ran');
+  assert.equal(red.status, 1);
+  assert.match(red.stdout, /a\.ts:1  \[names\]/);
+  assert.doesNotMatch(red.stdout, /tests-ran/);
+  save('const workout = 1\n');
+  assert.equal(run('--scope', 'related', 'echo tests-ran').status, 0);
+  const read = run('--check');
+  assert.equal(read.status, 0);
+  assert.match(read.stdout, /check-standards\.mjs\n  exit 0/);
+  assert.equal(record('tester', 'echo ok').status, 0);
+  assert.equal(check('tester').status, 0);
+});

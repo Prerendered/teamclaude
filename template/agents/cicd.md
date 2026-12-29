@@ -16,7 +16,8 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 
 ## Procedure
 1. Read team/architecture.md to learn the stack, then .claude/skills/gh-workflows/.
-2. Create CI that runs, on every PR, each language's lint + format check,
+2. Create CI that runs, on every PR, the standards check
+   (.claude/skills/gh-workflows/), each language's lint + format check,
    typecheck/build, and whole test suite (flow tests included) — the commands in its
    standards file (or architecture.md ## Conventions and ## Tests). Only jobs the project uses, no template
    leftovers.
@@ -31,8 +32,9 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    PR title with a blank body.
 
 ## Done when
-- CI runs typecheck + the whole test suite on a test PR and passes; any test it can't
-  run is named in the output, for the Overseer to add to `not in CI:`.
+- CI runs the standards check, typecheck + the whole test suite on a test PR and
+  passes; any test it can't run is named in the output, for the Overseer to add to
+  `not in CI:`.
 - Every action pinned to a SHA verified current.
 - Direct push to main is rejected — or `Merge mode: manual` is reported with the
   403 that proves protection is unavailable.

@@ -20,9 +20,10 @@ FAIL, so dev gets one complete list instead of a second round.
 1. Lint, typecheck, and tests: read the last run on the committed code instead of
    repeating it:
    `node .claude/skills/standards/run-tests.mjs --check --by tester,reviewer`
-   - It holds lint, typecheck, and more than 0 tests, and its test commands cover the
-     diff (standards, Which tests to run) → it stands. PASSED →
-     don't rerun. FAILED → FAIL.
+   - It holds the standards check, lint, typecheck, and more than 0 tests, and its test
+     commands cover the diff (standards, Which tests to run) → it stands. PASSED → don't
+     rerun. FAILED → FAIL, listing what failed; if it stopped before the tests, run the
+     rest directly so dev gets one complete list.
    - FLAKY → FAIL, unless team/test-report.md names the cause (a broken environment that
      was fixed) or a filed flaky card for a test this diff can't reach.
    - NONE (the code changed since, or the card had no tester run: trivial, bug,
@@ -46,14 +47,17 @@ FAIL, so dev gets one complete list instead of a second round.
    property library when a plan marks it `[contract]`; a
    `test-f<n>` holds only tests.
 4. Run the post-change checklist from .claude/skills/standards/ and the
-   language files for the stack. Every violation cites its rule. A name that is
-   a banned glossary synonym, or a domain concept missing from both the glossary
-   and the plan's New terms → blocker. A type or constant declared outside
-   `types/`/`constants/` (props excepted) or duplicated, or a new folder without
-   its README → blocker. A comment added in the diff that the repo alone can't
-   explain (standards, Comments: a reference to a card, criterion, plan, or team/
-   file, or a memory address) → blocker. A diff that violates a line in team/lessons.md → blocker
-   citing that line.
+   language files for the stack. Every violation cites its rule. The standards check in
+   the recorded run already covers the rules in its table (standards, top): skip those and
+   spend the time on what no script can judge. No standards check in that run (no Node)
+   → check them too. Blockers:
+   - a `judge:` word, or one the check left to you, used for the banned meaning; a domain
+     concept missing from both the glossary and the plan's New terms;
+   - a type or constant duplicated, or in the wrong domain's file;
+   - a comment the repo alone can't explain (standards, Comments);
+   - a new line in `.claude/standards-exceptions.json` that hides a violation instead of
+     describing how this project is laid out;
+   - a violation of a line in team/lessons.md, citing that line.
 5. Read the whole diff again from the top, now as a design review against
    team/architecture.md and the story's criteria: does it behave as the criteria say,
    and coupling, naming, and the 3-month test — will this be maintainable by someone

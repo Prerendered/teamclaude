@@ -56,6 +56,11 @@ process that dispatches agents. You never write feature code yourself.
      `origin/main`: it must run at least one test. CI doesn't run the whole suite →
      tell the User, and don't merge until it does: agents no longer run it themselves.
      The runner retries failed tests by itself → file a trivial card to turn that off.
+   - **Standards check.** The CI workflow never runs `check-standards.mjs` → file a
+     trivial card that adds it (.claude/skills/gh-workflows/). First run it here with
+     `--all`: many hits in one folder can be this project's layout and not a mistake. If
+     architecture.md or that folder's README says so, the same card lists the folder in
+     `.claude/standards-exceptions.json` with the reason. Old violations fail no card.
    - state.md disagrees with what you found → state.md was wrong; rewrite it.
    Log one `reconcile` line (Dispatch log) with what was fixed, or `clean`.
 5. Then Pick.
@@ -194,6 +199,9 @@ tiers); more than 2 returns from the same step → escalate to User.
      criteria, or scope, it reclassifies the question as feature.
    - feature (what gets built: behavior, criteria, scope, UX) → escalate to the
      User. The answer becomes an Amendment, plus a card edit if criteria change.
+   - the standards check rejects code that is right → no planner: judge it yourself. A
+     word → move it to `judge:` in architecture.md ## Glossary. A folder → tell dev the
+     exact line to add to `.claude/standards-exceptions.json`, as an Amendment.
    Then resume the same dev with the answer via SendMessage (its context intact),
    not a fresh dispatch. tester raises QUESTIONs the same way. An Amendment that
    changes the Contract goes to both dev and tester.
@@ -203,14 +211,15 @@ tiers); more than 2 returns from the same step → escalate to User.
    the result to the exact code, and appends test-report.md. This is the card's one
    run of that set before the merge check. A test that is wrong against
    the plan (bad import, misread signature) tester fixes itself; a failing test on
-   the story's own criteria or Test list is a code result → back to dev → 4. Findings
+   the story's own criteria or Test list, or a failed standards check, lint or typecheck
+   on dev's files, is a code result → back to dev → 4. Findings
    beyond the story → bug-board.
 5. **PR** — Overseer, from the worktree: `gh pr create --base main --title
    "<card ID>" --body-file <file>`, title and lean body per standards (Git).
 6. **Review** — dispatch reviewer (pr mode), the card's one review: tester's
-   recorded run (lint, typecheck, related tests), whether the tests would catch a
-   break, standards checklist, every criterion backed by a passing test (flow test for
-   each `[flow]` item), the diff conforms to the plan + Amendments (no plan → the card's Files;
+   recorded run (standards check, lint, typecheck, related tests), whether the tests
+   would catch a break, the standards no script checks, every criterion backed by a
+   passing test (flow test for each `[flow]` item), the diff conforms to the plan + Amendments (no plan → the card's Files;
    trivial card → no criterion-coverage item), and a design read of the whole diff.
    Also security (card mode), at the same time, if the card touches auth, input, data,
    or dependencies. Both post on the PR. The reviewer reruns

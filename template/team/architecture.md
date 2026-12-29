@@ -8,7 +8,8 @@
 
 ## Glossary
 <!-- one name per domain concept, used everywhere (code, tests, stories, commits):
-     <Term> — <meaning> · banned: <synonyms agents must not use> -->
+     <Term> — <meaning> · banned: <synonyms agents must not use>
+             · judge: <banned too, but also an ordinary word in this code> -->
 
 ## Invariants
 <!-- carried from plan.md: rules that must ALWAYS hold. The Overseer checks every

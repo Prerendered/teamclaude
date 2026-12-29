@@ -94,7 +94,7 @@ DELIVERY LOOP — one feature at a time (open critical/high bug first)
    │  then every READY story (Needs merged, no shared files) runs at once, up to wip: 4
    │  per story, in its own bootstrapped worktree (env + deps) on branch us-<n>-<slug>
    ├► dev ‖ tester ─ in parallel from the plan: dev builds, tester writes the tests
-   │              │  (dev runs lint, typecheck + the few tests on the files it touched)
+   │              │  (dev runs standards check, lint, typecheck + the few tests on its files)
    │              └ QUESTION: technical → planner on fable · feature → User
    ├► tester ─── runs every test related to the change, records the result + commit
    ├► Overseer ─ opens the PR
@@ -176,6 +176,22 @@ AI habits banned (changelog notes, ticket references, commented-out code), a one
 design principles, git — plus one file per language (`typescript`, `csharp`, `rust`) with its
 casing, error model, and short ✗/✓ examples. Every rule a linter or compiler can check is enforced
 by config in CI; the prose covers only what review must catch.
+
+**Standards check** (`check-standards.mjs` in the same skill, needs Node). It covers the
+rules a linter doesn't know: banned glossary words in names, types and constants outside
+their home folder, new folders without a README, files with no purpose line, components over
+150 lines, comments that name a card or a `team/` file, tests beside their source, and TODOs
+with no owner. It takes under a second, runs before lint in every recorded test run, and
+blocks the merge in CI. Only what a branch adds counts, so an existing project starts clean:
+`--all` lists what it already holds. CI can't check names, because the glossary stays on your
+machine. A rule that would often be wrong was left out and stays with the reviewer: magic
+numbers, vague names, C# classes, Rust structs, and whether a design is good. Where your
+project differs on purpose, list the path, the rules and the reason in
+`.claude/standards-exceptions.json`; updates never touch that file:
+
+```json
+[{ "path": "src/components/ui/", "rules": ["length"], "why": "copied from a component library" }]
+```
 
 **Project layout** (standards, same for every stack): `src/` holds `features/<domain>/`, `lib/`, `types/<domain>` and `constants/<domain>` — every type and constant has one home, and a feature’s new ones land first in a small contract PR so parallel stories never collide. `tests/` at the root mirrors `src/` path for path, with `tests/flows/` for flow tests and `tests/tools/` for test tooling (MCP servers, the game bridge). Logs are never written to disk. Every folder carries a short README and the root README has a Project structure section, so a new dev or a fresh Claude session can find their way without `team/`.
 
