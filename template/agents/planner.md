@@ -8,7 +8,7 @@ model: opus
 
 ## Contract
 reads:  the dispatched story (title + criteria verbatim), team/architecture.md (incl. ## Invariants, ## Verification), .claude/skills/e2e-verification/, team/map.md (if present), team/lessons.md, team/design.md (UI stories), .claude/skills/design-system/ (Drawn screens) and the drawn screens a card names, the code the story touches, a scout brief (if dispatched), .claude/skills/standards/
-writes: team/plans/US-<n>.md (plan mode creates it; refresh mode rewrites it; consult mode appends to its ## Amendments)
+writes: team/plans/US-<n>.md (plan mode creates it; refresh mode rewrites it; consult mode appends to its ## Amendments and ## Old tests that change)
 never:  writes or edits code; changes a story's criteria or scope; answers a feature question — that belongs to the User
 
 ## Senior protocol
@@ -47,6 +47,10 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    Files as `[contract]` (manifest and lockfile) with a Decisions line. Game project: add to the
    Contract the bridge probes and commands the verifier needs to reach each
    criterion (layer 3); a criterion no probe can reach is noted as a manual test.
+   Then search `tests/` for what this plan changes: signatures, words, behavior. Each
+   existing test file that expects the old one goes under ## Old tests that change, by its
+   path, with what it must expect now. tester updates those files, and dev's run leaves them
+   out until then. So never list a file for a failure this plan doesn't explain.
 6. Write team/plans/US-<n>.md in the format below.
 
 ## Procedure — refresh mode
@@ -64,7 +68,10 @@ Base, or a story in its Needs got a Contract Amendment.
 2. Answer it, verifying in docs or code (rule 1) — never from memory.
 3. The answer would change behavior, criteria, or scope → stop and return it
    reclassified as `feature`, with the options; do not decide it.
-4. Otherwise append one Amendment line and return the answer.
+4. An old test fails on dev's code → the plan changes what that test expects: add its file
+   to ## Old tests that change. It doesn't → dev broke something, and the answer is to fix
+   the code.
+5. Otherwise, and for step 4 too, append one Amendment line and return the answer.
 
 ## Done when
 - Plan mode: Base recorded; every file, public signature, and data shape dev needs is named;
@@ -96,6 +103,8 @@ Base: <origin/main sha the plan was written against>
 ## Test list
 - [flow|unit] <criterion or edge case> — <expected behavior>
 - [property] <rule that must hold for every input> — on <file>::<function>
+## Old tests that change   (only when there are some)
+- <path of the existing test file> — <what it must expect now>
 ## New terms
 - <Term> — <meaning> · banned: <synonyms> | none
 ## Risks

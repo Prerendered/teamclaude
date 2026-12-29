@@ -221,7 +221,10 @@ tiers); more than 2 returns from the same step → escalate to User.
      exact line to add to `.claude/standards-exceptions.json`, as an Amendment.
    Then resume the same dev with the answer via SendMessage (its context intact),
    not a fresh dispatch. tester raises QUESTIONs the same way. An Amendment that
-   changes the Contract goes to both dev and tester.
+   changes the Contract or adds to ## Old tests that change goes to both dev and tester, and
+   tester's update is in before step 4, or before step 6 after a FAIL. No plan (bug or
+   trivial card) and dev meets an old test that expects the old behavior → tester updates it
+   in the card's worktree, then resume dev.
 4. **Run tests** — resume the same tester (run phase, SendMessage) with the story
    worktree as its new Workdir: it runs every test related to the change (standards,
    Which tests to run; shared code adds the `smoke:` flows, never the full suite) through
@@ -465,7 +468,10 @@ Node 18 or later on the PATH.
   its message suggests, or escalate; never look for another way to run the command.
 - `check-stop.mjs` sends dev or refactor back, three times at most, while its last
   recorded run on the committed code isn't passing. One that returns without a passing
-  run anyway → a FAIL of step 3: don't resume tester on it.
+  run anyway → a FAIL of step 3: don't resume tester on it. Old tests that the plan says
+  will change don't count against dev: the recorder leaves out the files listed under the
+  plan's ## Old tests that change until tester has updated them. Only planner adds to that
+  list, and tester's and the reviewer's runs always include them.
 
 ## Lessons loop
 team/lessons.md is the project's short-term memory of what went wrong — the rules

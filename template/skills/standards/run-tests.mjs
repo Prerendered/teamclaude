@@ -13,13 +13,15 @@
 // --check exits 0 when the last run on the committed code passed, 1 when it failed, 2
 // when there is none, and 3 when it passed only after failing on that same code (flaky).
 // --repeat runs a command n times to measure a flaky test; it never counts as a run.
+// A dev's run leaves out the old tests that the plan says will change, because only tester
+// may edit them. Everything else still has to pass, and no other agent's run leaves them out.
 // --merge-check is the one full run of a card, on this machine. It refuses code that isn't
 // committed or is behind origin/main, because that isn't what would reach main. It skips
 // the run when these same commands already passed on these same files and nothing failed on
 // them since. Exits 0 passed (now or before), 1 failed, 2 not run, and 3 flaky: it passed
 // after failing on these files. It says that too without a new run.
 import { spawn, execFileSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +52,9 @@ const workingTree = (cwd) => {
 
 const failedTests = (run) => run.commands.filter((c) => c.exit !== 0 && c.command !== STANDARDS);
 
+// A pass that left tests out says nothing about a failure that didn't.
+const leftOutSame = (a, b) => String(a.setAside ?? '') === String(b.setAside ?? '');
+
 // Every counted run on exactly these files, oldest first.
 const runsOn = (cwd, tree) => {
   const file = recordFile(cwd);
@@ -70,7 +75,7 @@ export const lastRun = (cwd, agents) => {
   const at = runs.findLastIndex((run) => agents.includes(run.by));
   if (at < 0) return null;
   // The standards check also reads the glossary, which changes without the code changing.
-  const earlier = runs.slice(0, at).flatMap(failedTests);
+  const earlier = runs.slice(0, at).filter((run) => leftOutSame(run, runs[at])).flatMap(failedTests);
   const passed = runs[at].commands.filter((c) => c.exit === 0).map((c) => c.command);
   const failedBefore = [...new Map(earlier.filter((c) => passed.includes(c.command)).map((c) => [c.command, c])).values()];
   return { ...runs[at], failedBefore };
@@ -107,9 +112,58 @@ const statusOf = (run) => {
 
 const describe = (run) => [
   `${statusOf(run)} · by ${run.by} · ${run.scope} · ${run.commit.slice(0, 7)} · ${run.ts}`,
+  ...(run.setAside ? [`left out, the plan changes them: ${run.setAside.join(', ')}`] : []),
   ...run.commands.map((c) => `$ ${c.command}\n  exit ${c.exit} · ${c.seconds}s\n${c.tail.replace(/^/gm, '  | ')}`),
   ...run.failedBefore.map((c) => `\nfailed earlier on this same code:\n$ ${c.command}\n  exit ${c.exit}\n${c.tail.replace(/^/gm, '  | ')}`),
 ].join('\n');
+
+/**
+ * The old tests this branch's plan says will change. The planner writes the list and dev
+ * can't add to it: it is read from the plan in the main checkout. Only a file nobody has
+ * changed on this branch is left out, so the list stops counting once tester updates it.
+ */
+const plannedOldTests = (cwd) => {
+  const story = git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD']).match(/^us-(\d+)/i)?.[1];
+  if (!story) return [];
+  const main = path.dirname(path.resolve(cwd, git(cwd, ['rev-parse', '--git-common-dir'])));
+  const plan = path.join(main, 'team', 'plans', `US-${story}.md`);
+  if (!existsSync(plan)) return [];
+  const section = readFileSync(plan, 'utf8').replace(/<!--[\s\S]*?-->/g, '').split(/^## /m).find((part) => part.startsWith('Old tests that change')) ?? '';
+  const top = git(cwd, ['rev-parse', '--show-toplevel']);
+  // `- path — why`, with the path in backticks or not.
+  return [...section.matchAll(/^\s*- +(?:`([^`\n]+)`|(.+?)(?=:?\s+[—–-]\s|:\s|\s*$))/gm)]
+    .map((match) => path.join(top, (match[1] ?? match[2]).trim().replaceAll('\\', '/')));
+};
+
+const TEST_PATH = /(^|[/.])(tests?|__tests__|e2e|specs?)\/|[._-](test|spec)s?\.\w+$|Tests?\.cs$/i;
+
+// Why dev has to run this file after all, or '' when it is left out.
+const keepReason = (cwd, file) => {
+  const name = path.relative(git(cwd, ['rev-parse', '--show-toplevel']), file).replaceAll('\\', '/');
+  if (!TEST_PATH.test(name)) return 'not a test file';
+  try {
+    const base = git(cwd, ['merge-base', 'origin/main', 'HEAD']);
+    if (git(cwd, ['cat-file', '-t', `${base}:${name}`]) !== 'blob') return 'a folder: the plan has to name files';
+    return git(cwd, ['diff', '--name-only', base, '--', file]) ? 'already updated on this branch' : '';
+  } catch { return 'not on main'; }
+};
+
+const awayName = (file) => `${file}.set-aside`;
+const putBack = (files) => files.forEach((file) => { if (existsSync(awayName(file)) && !existsSync(file)) renameSync(awayName(file), file); });
+
+/** Runs `work` with these files out of the way, and always puts them back. */
+const without = async (files, work) => {
+  const stop = () => { putBack(files); process.exit(130); };
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  signals.forEach((signal) => process.on(signal, stop));
+  try {
+    files.forEach((file) => renameSync(file, awayName(file)));
+    return await work();
+  } finally {
+    putBack(files);
+    signals.forEach((signal) => process.off(signal, stop));
+  }
+};
 
 const refuse = (message) => { console.error(`merge check not run: ${message}`); process.exit(2); };
 
@@ -167,12 +221,15 @@ const main = async () => {
     process.exitCode = failed ? 1 : 0;
     return;
   }
+  // A run that was killed can have left them aside.
+  const planned = plannedOldTests(cwd);
+  putBack(planned);
   if (scope === 'full' && !commands.length) usage('--merge-check needs the command of the full suite');
   const tree = scope === 'full' ? requireMergeable(cwd) : workingTree(cwd);
   if (scope === 'full') {
     const wanted = [...first, ...commands];
     const runs = runsOn(cwd, tree);
-    const at = runs.findLastIndex((run) => run.exit === 0 && wanted.every((w) => run.commands.some((c) => c.command === w)));
+    const at = runs.findLastIndex((run) => run.exit === 0 && !run.setAside && wanted.every((w) => run.commands.some((c) => c.command === w)));
     if (at >= 0 && !runs.slice(at).some((run) => failedTests(run).length)) {
       const isFlaky = runs.slice(0, at).some((run) => failedTests(run).some((c) => wanted.includes(c.command)));
       console.log(`ALREADY PASSED${isFlaky ? ' after failing on the same files: flaky' : ''} · by ${runs[at].by} · ${runs[at].commit.slice(0, 7)} · ${runs[at].ts}\nThese are the same files, so the full suite isn't run again.`);
@@ -182,20 +239,30 @@ const main = async () => {
   }
   const commit = git(cwd, ['rev-parse', 'HEAD']);
   const script = fileURLToPath(new URL('./check-standards.mjs', import.meta.url));
-  const results = [];
-  for (const [command, run] of [[STANDARDS, `"${process.execPath}" "${script}"`], ...first.map((c) => [c])]) {
-    results.push(await runCommand(command, run));
-    if (results.at(-1).exit !== 0) break;
-  }
-  if (results.every((r) => r.exit === 0)) {
-    for (const command of commands) results.push(await runCommand(command));
-  } else console.log('\nStopped before the tests: fix this first.');
+  const runAll = async () => {
+    const results = [];
+    for (const [command, run] of [[STANDARDS, `"${process.execPath}" "${script}"`], ...first.map((c) => [c])]) {
+      results.push(await runCommand(command, run));
+      if (results.at(-1).exit !== 0) break;
+    }
+    if (results.every((r) => r.exit === 0)) {
+      for (const command of commands) results.push(await runCommand(command));
+    } else console.log('\nStopped before the tests: fix this first.');
+    return results;
+  };
+  const shown = (file) => path.relative(cwd, file).replaceAll('\\', '/');
+  const reasons = by === 'dev' ? planned.map((file) => [file, keepReason(cwd, file)]) : [];
+  const outdated = reasons.filter(([, reason]) => !reason).map(([file]) => file);
+  const setAside = outdated.map(shown);
+  if (setAside.length) console.log(`left out, the plan changes them and tester updates them:\n${setAside.map((file) => `  ${file}`).join('\n')}\n`);
+  for (const [file, reason] of reasons) if (reason) console.log(`on the plan's list of old tests, but run: ${shown(file)} (${reason})`);
+  const results = await without(outdated, runAll);
   const exit = results.find((r) => r.exit !== 0)?.exit ?? 0;
-  const run = { ts: new Date().toISOString(), by, scope, commit, tree, exit, commands: results };
+  const run = { ts: new Date().toISOString(), by, scope, commit, tree, exit, commands: results, ...(setAside.length && { setAside }) };
   const file = recordFile(cwd);
   mkdirSync(path.dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify(run)}\n`);
-  const failedBefore = runsOn(cwd, tree).some((r) => failedTests(r).some((c) => results.some((r) => r.command === c.command)));
+  const failedBefore = runsOn(cwd, tree).filter((r) => leftOutSame(r, run)).some((r) => failedTests(r).some((c) => results.some((r) => r.command === c.command)));
   if (exit === 0 && failedBefore) console.log('\nThis failed before on the same code: it is flaky, not fixed. See standards, Flaky tests.');
   console.log(`\nrecorded: ${exit === 0 ? 'PASSED' : `FAILED (exit ${exit})`} · by ${by} · ${scope} · ${commit.slice(0, 7)}`);
   if (scope !== 'full') process.exitCode = exit;

@@ -1,7 +1,7 @@
 // A recorded run counts only for the exact files it ran on, and the builder check reads it.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
@@ -198,6 +198,48 @@ test('the merge check refuses files that would not reach main as they are', () =
   assert.match(mergeCheck(FULL).stdout, /recorded: PASSED/);
   git('remote', 'set-url', 'origin', path.join(repo, '..', 'gone.git'));
   assert.equal(mergeCheck(FULL).status, 2);
+});
+
+test('a dev may finish while old tests the plan changes are still red, and no other failure is let through', () => {
+  const { repo, git, record, check, newAgent } = setUpWithOrigin();
+  const put = (file, text) => { mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); writeFileSync(path.join(repo, file), text); };
+  const save = () => { git('add', '-A'); git('commit', '-q', '-m', 'x'); };
+  const plan = (...lines) => put('team/plans/US-7.md', `## Test list\n1. x\n\n## Old tests that change\n${lines.join('\n')}\n\n## Amendments\n- tests/kept.txt — not part of the list\n`);
+  git('checkout', '-q', 'main');
+  put('.gitignore', '/team/\n');
+  put('tests/old one.txt', 'old');
+  put('tests/kept.txt', 'old');
+  put('src/real.txt', 'old');
+  save(); git('push', '-q'); git('checkout', '-q', 'us-7-files'); git('merge', '-q', 'main');
+  put('src/real.txt', 'new'); save();
+  // Fails when a test file still expects the old behavior.
+  const suite = `node -e "const fs=require('fs');process.exit(fs.readdirSync('tests').some((f)=>f.endsWith('.txt')&&fs.readFileSync('tests/'+f,'utf8')==='old')?1:0)"`;
+
+  plan('- `tests/old one.txt` — expects the new value');
+  assert.equal(record('dev', suite).status, 1, 'tests/kept.txt is not on the list');
+  assert.equal(newAgent()().status, 2);
+  plan('- `tests/old one.txt` (1 case): expects the new value', '- tests/kept.txt: the same', '- src/real.txt — not a test', '- tests — a whole folder');
+  const run = record('dev', suite);
+  assert.equal(run.status, 0);
+  assert.match(run.stdout, /left out[^\n]*\n  tests\/old one\.txt\n  tests\/kept\.txt\n\n/);
+  assert.match(run.stdout, /but run: src\/real\.txt \(not a test file\)/);
+  assert.doesNotMatch(run.stdout, /flaky/);
+  assert.equal(newAgent()().status, 0);
+  assert.equal(git('status', '--short').stdout, '', 'every file is back');
+  assert.equal(record('dev', suite, 'exit 4').status, 4, 'another failure still counts');
+  assert.equal(record('tester', suite).status, 1, 'only dev leaves them out');
+  assert.equal(check('tester').status, 1);
+
+  renameSync(path.join(repo, 'tests', 'kept.txt'), path.join(repo, 'tests', 'kept.txt.set-aside'));
+  assert.equal(record('dev', suite).status, 0);
+  assert.equal(git('status', '--short').stdout, '', 'a killed run is cleaned up by the next one');
+
+  put('tests/kept.txt', 'old, edited by tester'); put('tests/old one.txt', 'old'); save();
+  assert.match(record('dev', suite).stdout, /but run: tests\/kept\.txt \(already updated/);
+
+  // Another card changes the same test on main: here it is still the old one.
+  git('checkout', '-q', 'main'); put('tests/old one.txt', 'changed by another card'); save(); git('push', '-q'); git('checkout', '-q', 'us-7-files');
+  assert.equal(record('dev', suite).status, 0);
 });
 
 test('a builder with passing tests may finish', () => {
