@@ -303,7 +303,8 @@ using the `Tests:` block of your dispatch:
   0 when nothing matches. Changed source and 0 tests → everything.
 - Tests listed under `not in CI:` run on every card, because no later check runs them.
 - Run them through the recorder, from `Workdir`, so nobody has to repeat the run:
-  `node .claude/skills/standards/run-tests.mjs --by <your agent name> --scope <related|everything> "<command>" "<command>" …`
+  `node .claude/skills/standards/run-tests.mjs --by <your agent name> --scope <related|everything> --first "<lint + format check>" --first "<typecheck>" "<test command>" …`
+  The `--first` checks take seconds, and one that fails stops the run before the tests.
   It exits with the tests' real exit code and ties the result to the exact code. No
   Node on this machine → run the commands directly and report the result yourself.
 

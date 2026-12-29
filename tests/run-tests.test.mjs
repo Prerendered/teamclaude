@@ -103,6 +103,16 @@ test('leaves the staged files alone and is visible from another worktree', () =>
   assert.equal(spawnSync(process.execPath, [RUNNER, '--check', '--by', 'dev'], { cwd: path.join(repo, '../wt') }).status, 0);
 });
 
+test('a cheap check that fails stops the run before the tests', () => {
+  const { record, check } = setUp();
+  const run = record('tester', '--first', 'exit 4', '--first', 'echo typecheck', 'echo slow-tests');
+  assert.equal(run.status, 4);
+  assert.doesNotMatch(run.stdout, /slow-tests|typecheck/);
+  assert.equal(check('tester').status, 1);
+  assert.match(record('tester', '--first', 'echo lint', 'echo slow-tests').stdout, /lint[\s\S]*slow-tests/);
+  assert.equal(record('dev', '--first', 'echo only-typecheck').status, 0);
+});
+
 test('refuses a run with no command or no scope', () => {
   const { repo, record } = setUp();
   assert.equal(record('dev').status, 2);

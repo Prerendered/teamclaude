@@ -49,7 +49,7 @@ const main = () => {
   const tries = existsSync(triesFile) ? Number(readFileSync(triesFile, 'utf8')) || 0 : 0;
   const problem = run
     ? `the last recorded run on your committed code failed:\n${run.commands.filter((c) => c.exit !== 0).map((c) => `$ ${c.command} (exit ${c.exit})\n${c.tail}`).join('\n')}`
-    : 'there is no recorded test run on your committed code. Commit, then run your step\'s typecheck and tests through .claude/skills/standards/run-tests.mjs.';
+    : 'there is no recorded test run on your committed code. Commit, then run your step\'s checks and tests through .claude/skills/standards/run-tests.mjs.';
   if (tries >= MAX_TRIES) {
     rmSync(triesFile, { force: true });
     console.log(JSON.stringify({ systemMessage: `teamclaude: ${input.agent_type ?? 'an agent'} finished without passing tests in ${path.basename(workdir)} after ${MAX_TRIES} tries.` }));

@@ -94,11 +94,11 @@ DELIVERY LOOP — one feature at a time (open critical/high bug first)
    │  then every READY story (Needs merged, no shared files) runs at once, up to wip: 4
    │  per story, in its own bootstrapped worktree (env + deps) on branch us-<n>-<slug>
    ├► dev ‖ tester ─ in parallel from the plan: dev builds, tester writes the tests
-   │              │  (dev runs typecheck + the few tests on the files it touched)
+   │              │  (dev runs lint, typecheck + the few tests on the files it touched)
    │              └ QUESTION: technical → planner on fable · feature → User
    ├► tester ─── runs every test related to the change, records the result + commit
    ├► Overseer ─ opens the PR
-   ├► reviewer ─ one review, posted on the PR: lint, typecheck, tester's result, test
+   ├► reviewer ─ one review, posted on the PR: tester's recorded run, test
    │             quality, criteria, plan, standards, design (+ security if sensitive)
    └► auto-merge on green CI (the full test suite) ─► story Done
    │                 any FAIL ─► back to dev (escalate after 2)
@@ -128,7 +128,8 @@ tester writes a failing regression test, dev makes it pass.
 that, the tester runs every test related to the change, old ones included, and records the
 result against that exact code (`run-tests.mjs` in the standards skill). The reviewer
 reads that result, judges the tests themselves, and reruns only if the code changed since.
-The dev runs typecheck and the few tests on the files it touched. A change to shared code (database, contracts, common components, config)
+The dev runs lint, typecheck and the few tests on the files it touched. Lint and typecheck
+always go first and stop the run when they fail, so a small slip never costs a test run. A change to shared code (database, contracts, common components, config)
 runs everything, and so does any change the team can't relate to tests. The commands and
 the links that imports don't show live in `team/architecture.md` `## Tests`.
 

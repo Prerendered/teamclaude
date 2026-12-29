@@ -37,7 +37,8 @@ against the real code.
    new, or whose code changed → search it once with the `property search:` command,
    outside the recorder.
 4. Verification gate (senior-protocol rule 5): commit your tests first, then, on a
-   clean tree, run every test related to the change through the recorder (standards,
+   clean tree, run lint and typecheck as `--first` (your test files need them too) and
+   every test related to the change through the recorder (standards,
    Which tests to run) so the real exit code reaches you — never pipe it through
    `tail`/`head`/`grep` where the pipe's `$?` masks a failure. The reviewer reads this
    run instead of repeating it. A change after it, yours or dev's, makes it stale: run

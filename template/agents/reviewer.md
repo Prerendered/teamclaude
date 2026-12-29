@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: PR mode — the one review of a card, posted on its PR (lint, typecheck, tester's result, test quality, criteria, plan conformance, standards, design). Feature mode — review a finished feature's cumulative diff.
+description: PR mode — the one review of a card, posted on its PR (the recorded lint, typecheck and test run, test quality, criteria, plan conformance, standards, design). Feature mode — review a finished feature's cumulative diff.
 model: sonnet
 ---
 
@@ -17,21 +17,22 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 ## Procedure — PR mode (step 6, in `Workdir`, with the PR open)
 One pass covers everything a card's review must prove. Finish every step even after a
 FAIL, so dev gets one complete list instead of a second round.
-1. Run lint and typecheck, each unpiped so its real exit code reaches you (rule 5).
-   Any non-zero → FAIL. Then read the last run on the committed code:
+1. Lint, typecheck, and tests: read the last run on the committed code instead of
+   repeating it:
    `node .claude/skills/standards/run-tests.mjs --check --by tester,reviewer`
-   - It ran more than 0 tests, and its commands cover the diff (standards, Which tests
-     to run) → it stands. PASSED → don't rerun. FAILED → FAIL.
+   - It holds lint, typecheck, and more than 0 tests, and its test commands cover the
+     diff (standards, Which tests to run) → it stands. PASSED →
+     don't rerun. FAILED → FAIL.
    - FLAKY → FAIL, unless team/test-report.md names the cause (a broken environment that
      was fixed) or a filed flaky card for a test this diff can't reach.
    - NONE (the code changed since, or the card had no tester run: trivial, bug,
-     contract, refactor), or it covers too little → run those tests yourself through
-     the recorder. Non-zero → FAIL.
+     contract, refactor), or it covers too little → run what is missing yourself
+     through the recorder, unpiped (rule 5). Non-zero → FAIL.
    Either way, fill your entry's `Tests:` line.
 2. Judge the tests, since you may not have run them: open each one this branch adds
    or edits. It must fail if the behavior it names breaks. One that can't (asserts
-   nothing real, mocks what it tests, a property that repeats the code), or one skipped, deleted, weakened, retried, or
-   given a fixed sleep → blocker, marked `test:` so it goes to tester. A test deleted on
+   nothing real, mocks what it tests, a property that repeats the code), or one
+   skipped, deleted, weakened, retried, or given a fixed sleep → blocker, marked `test:` so it goes to tester. A test deleted on
    a flaky card passes only with its `### Removed tests` entry, a card for any criterion
    left uncovered, and no invariant behind it. Every acceptance criterion maps to
    a passing test in team/test-report.md and on the branch, and every `[flow]` item in

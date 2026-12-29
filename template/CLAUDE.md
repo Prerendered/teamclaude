@@ -150,8 +150,8 @@ also a `not in CI:` line from cicd's return.
 `contract-f<n>` (its own worktree) to add every `[contract]` type and constant
 from the feature's plans to `types/` and `constants/` — declarations only, no
 behavior — and the property-test library the first time a plan marks it `[contract]`
-(then fill `property search:` in architecture.md ## Tests). It goes through Story loop steps 5–7 (PR, review, merge) like any
-card, minus tester. Stories then branch from a main that already has them, and
+(then fill `property search:` in architecture.md ## Tests). It goes through Story loop
+steps 5–7 (PR, review, merge) like any card, minus tester. Stories then branch from a main that already has them, and
 their Files never include those files — so parallel stories never collide there.
 A story that discovers a type the contract missed raises a QUESTION; the
 Amendment adds that file to the story's Files, and the Overseer serializes it.
@@ -181,7 +181,7 @@ tiers); more than 2 returns from the same step → escalate to User.
    (characterization tests from tester first if the target has no passing test).
 3. **Build + write tests, in parallel** — dispatch dev (refactor card → refactor)
    in the story worktree and, at the same time, tester (write phase) in the
-   story's tests worktree — both from the plan. dev runs only typecheck and the few
+   story's tests worktree — both from the plan. dev runs only lint, typecheck and the few
    tests related to the files it touched. dev commits and pushes the story
    branch; tester writes the tests from the plan's Test list and Contract and
    commits on the tests branch (local, never pushed). When both return, merge the
@@ -207,15 +207,15 @@ tiers); more than 2 returns from the same step → escalate to User.
    beyond the story → bug-board.
 5. **PR** — Overseer, from the worktree: `gh pr create --base main --title
    "<card ID>" --body-file <file>`, title and lean body per standards (Git).
-6. **Review** — dispatch reviewer (pr mode), the card's one review: lint, typecheck,
-   tester's recorded result, whether the tests would catch a break, standards
-   checklist, every criterion backed by a passing test (flow test for each `[flow]`
-   item), the diff conforms to the plan + Amendments (no plan → the card's Files;
+6. **Review** — dispatch reviewer (pr mode), the card's one review: tester's
+   recorded run (lint, typecheck, related tests), whether the tests would catch a
+   break, standards checklist, every criterion backed by a passing test (flow test for
+   each `[flow]` item), the diff conforms to the plan + Amendments (no plan → the card's Files;
    trivial card → no criterion-coverage item), and a design read of the whole diff.
    Also security (card mode), at the same time, if the card touches auth, input, data,
-   or dependencies. Both post on the PR. The reviewer reruns the related tests only
-   when no recorded run covers the branch's current code: after a fix, or on a card
-   with no tester run. A blocker (including `unapproved deviation`), a failed command,
+   or dependencies. Both post on the PR. The reviewer reruns
+   those commands only when no recorded run covers the branch's current code: after a
+   fix, or on a card with no tester run. A blocker (including `unapproved deviation`), a failed command,
    or a high/critical finding → dev pushes a fix → 6; a blocker
    marked `test:` → tester (resume its run phase) → 6. Security medium/low →
    bug-board; should-fix and nit stay on the PR and do not block.

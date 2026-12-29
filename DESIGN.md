@@ -24,7 +24,7 @@ thresholds are starting estimates, not measurements: replace them as runs accumu
 | Component | Compensates for | Signal it can go | Then |
 |---|---|---|---|
 | tester writes tests in parallel, from the plan alone | a dev that writes its own tests grades itself | — | keep; this is the generator/evaluator split and is model-independent |
-| one related run per card's code: tester runs, reviewer reads the record (`run-tests.mjs`) | nothing in the model: three agents repeating one slow suite made every card queue for it | the related tests take seconds, or a recorded pass keeps failing in CI | let the reviewer rerun them |
+| one lint, typecheck and related run per card's code: tester runs, reviewer reads the record (`run-tests.mjs`) | nothing in the model: three agents repeating one slow suite made every card queue for it | the related tests take seconds, or a recorded pass keeps failing in CI | let the reviewer rerun them |
 | property tests for invariants, round trips, repeatable actions, and rewrites | tests that share the blind spots of the agent that imagined the cases | searches find no counterexample over several projects | keep the fixed-seed runs; drop the search |
 | flaky test rule: no reruns, sleeps or skips; fix the cause or remove the test and say why | an agent that runs a red test again until it passes, instead of fixing what broke | — | keep; model-independent. Removed tests keep piling up → the test environment is the problem |
 | related tests before the merge check, the full suite only in it | nothing in the model: the full suite grows with the project, and every agent waited for it | the full suite runs in under ~2 minutes, or CI keeps catching `related tests missed` (log.jsonl) | run the full suite at every step again |

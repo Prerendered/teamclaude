@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Runs test commands and records the real result against the exact code they ran on,
 // so the next agent can read a result instead of repeating the run.
-//   node .claude/skills/standards/run-tests.mjs --by <agent> --scope <related|everything> "<command>" ["<command>" …]
+//   node .claude/skills/standards/run-tests.mjs --by <agent> --scope <related|everything> [--first "<command>" …] "<command>" …
+// --first is for the cheap checks (lint, typecheck): one that fails stops the run before
+// any test starts.
 //   node .claude/skills/standards/run-tests.mjs --by <agent> --repeat <n> "<command>"
 //   node .claude/skills/standards/run-tests.mjs --check --by <agent>[,<agent>]
 // A record is tied to the content of the files, not the commit: committing what was
@@ -84,7 +86,7 @@ const runCommand = (command) => new Promise((resolve) => {
 });
 
 const usage = (message) => {
-  console.error(`error: ${message}\nusage: run-tests.mjs --by <agent> --scope <related|everything> "<command>" …\n       run-tests.mjs --by <agent> --repeat <n> "<command>"\n       run-tests.mjs --check --by <agent>[,<agent>]`);
+  console.error(`error: ${message}\nusage: run-tests.mjs --by <agent> --scope <related|everything> [--first "<command>" …] "<command>" …\n       run-tests.mjs --by <agent> --repeat <n> "<command>"\n       run-tests.mjs --check --by <agent>[,<agent>]`);
   process.exit(2);
 };
 
@@ -103,11 +105,13 @@ const main = async () => {
   const args = process.argv.slice(2);
   let by = '', scope = '', check = false, repeat = 0;
   const commands = [];
+  const first = [];
   while (args.length) {
     const arg = args.shift();
     if (arg === '--by') by = args.shift() ?? '';
     else if (arg === '--scope') scope = args.shift() ?? '';
     else if (arg === '--check') check = true;
+    else if (arg === '--first') first.push(args.shift() ?? usage('--first needs a command'));
     else if (arg === '--repeat') repeat = Number(args.shift());
     else if (arg.startsWith('--')) usage(`unknown flag ${arg}`);
     else commands.push(arg);
@@ -126,7 +130,7 @@ const main = async () => {
     return;
   }
 
-  if (!commands.length) usage('no command to run');
+  if (!commands.length && !first.length) usage('no command to run');
   if (repeat) {
     if (!Number.isInteger(repeat) || repeat < 2) usage('--repeat is a number, 2 or more');
     let failed = 0;
@@ -141,13 +145,19 @@ const main = async () => {
   const tree = workingTree(cwd);
   const commit = git(cwd, ['rev-parse', 'HEAD']);
   const results = [];
-  for (const command of commands) results.push(await runCommand(command));
+  for (const command of first) {
+    results.push(await runCommand(command));
+    if (results.at(-1).exit !== 0) break;
+  }
+  if (results.every((r) => r.exit === 0)) {
+    for (const command of commands) results.push(await runCommand(command));
+  } else console.log('\nStopped before the tests: fix this first.');
   const exit = results.find((r) => r.exit !== 0)?.exit ?? 0;
   const run = { ts: new Date().toISOString(), by, scope, commit, tree, exit, commands: results };
   const file = recordFile(cwd);
   mkdirSync(path.dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify(run)}\n`);
-  const failedBefore = runsOn(cwd, tree).some((r) => r.commands.some((c) => c.exit !== 0 && commands.includes(c.command)));
+  const failedBefore = runsOn(cwd, tree).some((r) => r.commands.some((c) => c.exit !== 0 && results.some((r) => r.command === c.command)));
   if (exit === 0 && failedBefore) console.log('\nThis failed before on the same code: it is flaky, not fixed. See standards, Flaky tests.');
   console.log(`\nrecorded: ${exit === 0 ? 'PASSED' : `FAILED (exit ${exit})`} · by ${by} · ${scope} · ${commit.slice(0, 7)}`);
   process.exitCode = exit;
