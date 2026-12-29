@@ -39,11 +39,19 @@ The **stack is chosen at the Tech gate** (the architect researches options, you 
 `CLAUDE.md` (with the backups above), adds the team's hooks to `.claude/settings.json`,
 and seeds any new `team/` stubs. Everything else in `settings.json`, your own
 agents/skills/hooks, and existing `team/` artifacts stay untouched. The bash installer's
-equivalent is `--update`. Coming from
-before v5.0 with [finished screens](#finished-screens-claude-design) in the repo, the next
-session asks whether to build from them. Coming from before v4.0, the next session adds a `## Tests` block
-to `team/architecture.md`; check that your CI runs the whole test suite, because agents
-no longer do.
+equivalent is `--update`.
+
+What the next session does after an update:
+
+- **From 4.0.0 or older:** with [finished screens](#finished-screens-claude-design) in the
+  repo, it asks whether to build from them. In `team/architecture.md` `## Tests` it renames
+  `everything:` to `shared:` and adds a `smoke:` line. If the glossary is a table with a
+  Banned column, its words are now checked, so new code that uses one fails the standards
+  check. Without a CI workflow, a merge script of your own should call
+  `run-tests.mjs --merge-check` (`CLAUDE.md`, Story loop step 7), or it can't skip code that
+  already passed.
+- **From before 4.0:** it also adds that `## Tests` block. Check that your merge check runs
+  the whole test suite, because agents no longer do.
 
 **Other ways to install**
 
