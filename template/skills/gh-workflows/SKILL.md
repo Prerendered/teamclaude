@@ -13,7 +13,8 @@ description: CI workflow, merge settings, and branch protection templates — lo
 - Cache dependencies for the stack's package manager.
 - CI must run lint + format check, typecheck, and the **whole** test suite on every
   PR — the commands from each language's standards file, never the related-tests one.
-  Agents run only the tests related to their change, so this is the one full run. A
+  Agents run only the tests related to their change, so this is the one full run. A push
+  makes the run before it worthless, so the workflow cancels that one (`concurrency`). A
   test CI can't run goes on the `not in CI:` line of team/architecture.md ## Tests.
 - CI also runs `node .claude/skills/standards/check-standards.mjs`, first. It compares the
   PR with main, so the checkout needs `fetch-depth: 0`. The glossary isn't in the repo, so
@@ -30,6 +31,9 @@ name: ci
 on:
   pull_request:
     branches: [main]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:

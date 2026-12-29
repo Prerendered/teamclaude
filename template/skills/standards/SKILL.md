@@ -304,7 +304,8 @@ writes tests — dev's obligation is to break none of the existing ones.
 
 ### Which tests to run
 
-The full suite runs once per PR, in the merge check. Before that, run every test the
+The full suite runs once per card, in the merge check, on the code that will be merged. No
+agent runs it: not for shared code, not when unsure. Before that, run every test the
 change can reach: old tests included, not only the ones this branch edits. List the
 changed files (`git diff --name-only origin/main...HEAD`) and account for each one,
 using the `Tests:` block of your dispatch:
@@ -315,16 +316,19 @@ using the `Tests:` block of your dispatch:
 | Anything under `features/<domain>/` | also `tests/flows/<domain>/` |
 | A path on a `flows:` line | also the test folders that line names |
 | A test | that test |
-| Shared: `lib/`, `types/`, `constants/`, common components, database schema or migrations, public contracts, test helpers (not a new one that only this card's tests use), config, lockfiles, any `everything:` path | everything (`full:`) |
-| Deleted or moved, or read at run time instead of imported (data, assets, translations) with no `flows:` line | everything |
+| Shared: `lib/`, `types/`, `constants/`, common components, database schema or migrations, public contracts, test helpers (not a new one that only this card's tests use), config, lockfiles, any `shared:` path | the `related:` command, which follows imports into every feature, the flow folder of each domain this card works in, and the `smoke:` command |
+| Deleted or moved, or read at run time instead of imported (data, assets, translations) with no `flows:` line | the tests that name it or its folder (search `tests/`), and `smoke:` |
 | Prose docs | nothing |
 
-- Unsure, or no `Tests:` block → everything.
+- Unsure what a change reaches → the shared row, and say what you're unsure of on your
+  `Tested:` or `Tests:` line. `smoke: none yet` → the flow folder of the feature built last.
+  No `Tests:` block → ask the Overseer for it.
 - A run that executed 0 tests is not a pass, whatever its exit code: most runners exit
-  0 when nothing matches. Changed source and 0 tests → everything.
+  0 when nothing matches. Changed source and 0 tests → the tests of the changed file's
+  folder, and `smoke:`.
 - Tests listed under `not in CI:` run on every card, because no later check runs them.
 - Run them through the recorder, from `Workdir`, so nobody has to repeat the run:
-  `node .claude/skills/standards/run-tests.mjs --by <your agent name> --scope <related|everything> --first "<lint + format check>" --first "<typecheck>" "<test command>" …`
+  `node .claude/skills/standards/run-tests.mjs --by <your agent name> --first "<lint + format check>" --first "<typecheck>" "<test command>" …`
   The standards check goes first by itself. It and the `--first` checks take seconds, and
   one that fails stops the run before the tests.
   It exits with the tests' real exit code and ties the result to the exact code. No
@@ -335,16 +339,18 @@ The block is team/architecture.md ## Tests:
 
 ```
 related: <command that runs the tests reaching the changes since origin/main (language file)>
-full: <command for the whole suite>
+full: <command for the whole suite: only the merge check runs it>
+smoke: <command for a few flow tests that start the app and open each finished feature, under about 2 minutes> | none yet
 flows: <path> → <test folders>
-everything: <this project's other shared paths>
+shared: <this project's other shared paths>
 not in CI: <tests CI can't run, and why> | none
 property search: <command for one test file with 5,000 inputs and a random seed> | none yet
 ```
 
 `flows:` holds one line per link that imports don't show: an API route or event a
 screen depends on, a translation file, a feature that another feature's flow passes
-through.
+through. `smoke:` is what still shows, before review, that a shared change broke a part of
+the app nobody thought of. The Overseer keeps both.
 
 ### Flaky tests
 

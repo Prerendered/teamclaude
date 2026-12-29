@@ -46,17 +46,24 @@ process that dispatches agents. You never write feature code yourself.
      A card with no PR and no worktree → story row to Backlog, bug row to Open (its
      branch, if pushed, is re-attached at next Pick).
    - **Main.** Sync the main checkout (Dispatch rules), run `install:` from
-     architecture.md ## Local setup, then the project's test suite once, unpiped.
+     architecture.md ## Local setup. Then the full suite, unless this code already passed it:
+     - GitHub runs the merge check → main is what its last PR's green check ran on when
+       `gh pr checks <pr>` exits 0 and `git fetch origin pull/<pr>/head && git diff --quiet
+       FETCH_HEAD origin/main` does too. Then skip it.
+     - Otherwise run the merge check command (Story loop step 7) here. It skips by itself
+       when these files already passed. Exit 3 → its flaky card exists or gets filed now; go on.
      No scaffold yet → skip both. Red → file a critical bug card on bug-board.md Open
      (Found by: session start) and let Pick take it first. Never build on a red main.
    - **Tests block.** architecture.md exists with no `## Tests` (a project installed
      before v4.0) → write it before any dispatch, in the format of the standards skill
      (Which tests to run), from the language file, the test tree, and the CI workflow.
      Try `related:` against an older commit whose source changed, instead of
-     `origin/main`: it must run at least one test. CI doesn't run the whole suite →
-     tell the User, and don't merge until it does: agents no longer run it themselves.
+     `origin/main`: it must run at least one test. The merge check doesn't run the whole
+     suite → tell the User, and don't merge until it does: agents no longer run it.
+     The block has an `everything:` line (4.0.0) → rename it to `shared:`. It has no
+     `smoke:` line → write it now: one main flow test per finished feature, timed once.
      The runner retries failed tests by itself → file a trivial card to turn that off.
-   - **Standards check.** The CI workflow never runs `check-standards.mjs` → file a
+   - **Standards check.** There is a CI workflow and it never runs `check-standards.mjs` → file a
      trivial card that adds it (.claude/skills/gh-workflows/). First run it here with
      `--all`: many hits in one folder can be this project's layout and not a mistake. If
      architecture.md or that folder's README says so, the same card lists the folder in
@@ -217,9 +224,9 @@ tiers); more than 2 returns from the same step → escalate to User.
    changes the Contract goes to both dev and tester.
 4. **Run tests** — resume the same tester (run phase, SendMessage) with the story
    worktree as its new Workdir: it runs every test related to the change (standards,
-   Which tests to run; shared code runs everything) through the recorder, which ties
-   the result to the exact code, and appends test-report.md. This is the card's one
-   run of that set before the merge check. A test that is wrong against
+   Which tests to run; shared code adds the `smoke:` flows, never the full suite) through
+   the recorder, which ties the result to the exact code, and appends test-report.md. This
+   is the card's one run of that set before the merge check. A test that is wrong against
    the plan (bad import, misread signature) tester fixes itself; a failing test on
    the story's own criteria or Test list, or a failed standards check, lint or typecheck
    on dev's files, is a code result → back to dev → 4. Findings
@@ -240,29 +247,37 @@ tiers); more than 2 returns from the same step → escalate to User.
    marked `test:` → tester (resume its run phase) → 6. Security medium/low →
    bug-board; should-fix and nit stay on the PR and do not block.
 7. **Merge** — only after step 6 passes on the branch's current code (`docs-f<n>` has
-   no review). A merge check that runs on this machine instead of GitHub also starts
-   only now, so a review finding never costs a second full run.
-   `gh pr merge <pr> --squash --auto --delete-branch --subject
-   "<type>: <description> (#<pr>)"`; GitHub merges once the required CI check is
-   green. That check is the only full suite run a PR gets, so it is never skipped or
-   narrowed. The subject is the one commit on main, per standards (Git). `merge: manual` in state.md (no branch
-   protection or auto-merge on this repo) → the Overseer is the gate GitHub
-   would have been: `gh pr checks <pr> --watch --fail-fast` exits 0; `git fetch
-   origin && git merge-base --is-ancestor origin/main origin/<branch>` exits 0
-   (non-zero = behind → `gh pr update-branch <pr>`, watch again); then `gh pr
-   merge <pr> --squash --delete-branch --subject "<same>"`. Never merge on red,
-   pending, or behind.
+   no review), one card at a time. The merge check is the only full suite run a card gets:
+   never narrow it, and skip it only for files that already passed it. Never merge on red,
+   pending, or behind. The subject is the one commit on main, per standards (Git).
+   - **GitHub runs it.** `gh pr merge <pr> --squash --auto --delete-branch --subject
+     "<type>: <description> (#<pr>)"`; GitHub merges once the required CI check is green.
+     `merge: manual` in state.md (no branch protection or auto-merge on this repo) → the
+     Overseer is the gate GitHub would have been: `gh pr checks <pr> --watch --fail-fast`
+     exits 0; `git fetch origin && git merge-base --is-ancestor origin/main
+     origin/<branch>` exits 0 (non-zero = behind → `gh pr update-branch <pr>`, watch
+     again); then `gh pr merge <pr> --squash --delete-branch --subject "<same>"`.
+   - **This machine runs it** (no CI workflow does). Start it only now, so a review finding
+     never costs a second full run. In the card's worktree, unpiped:
+     `node .claude/skills/standards/run-tests.mjs --merge-check --first "<lint + format check>"
+     --first "<typecheck>" "<full:>"`, without a `--first` that `full:` already runs.
+     Exit 0 → passed. 1 → red, below. 2 → nothing ran, do what it says. 3 → flaky, below.
+     Push, run the same command again (it skips when nothing changed, and refuses when main
+     has moved), then the `gh pr merge` of manual mode. A merge script of the project's own
+     calls this command in place of the suite, and posts its status after exit 0.
    Confirm `gh pr view <pr> --json state` is
-   `MERGED` — that, not "pushed", is the green signal (senior-protocol rule 5). CI
-   red → read the failing job, back to dev → 6. A red test that nobody ran on this card
+   `MERGED` — that, not "pushed", is the green signal (senior-protocol rule 5). Merge check
+   red → read what failed, back to dev → 6. A red test that nobody ran on this card
    → run it once on the branch first. It fails again → real: back to dev → 6, add the
-   link it reveals to architecture.md ## Tests (`flows:` or `everything:`), and log
+   link it reveals to architecture.md ## Tests (`flows:` or `shared:`), and log
    `cause: "related tests missed <test>"`. It passes, and the card's change can't reach
    it → flaky (standards, Flaky tests): file a high bug card (Found by: merge check),
-   log `cause: "flaky <test>"`, then rerun the check once. Red again → the PR waits for
+   log `cause: "flaky <test>"`, then rerun the check once (on this machine a pass then exits
+   3, and may merge). Red again → the PR waits for
    that card. Otherwise never rerun a red check; one that died before any test failed
    (runner lost, install failed) is the exception. Branch behind main after another
-   merge → `gh pr update-branch <pr>`; a conflict → back to dev. Merged → row to
+   merge → `gh pr update-branch <pr>` (this machine runs the check → merge origin/main in the
+   card's worktree and push); a conflict → back to dev. Merged → row to
    the top of Done, `git worktree remove .worktrees/<ticket>`, update state.md.
    Done means merged; nothing else counts.
 Bug card: tester writes the regression test (left failing) → dev → steps 5–7 on
@@ -270,7 +285,7 @@ branch `b<n>-<slug>` (PR title `B<n>`, merge subject `fix: …`), row → Fixed.
 if the root cause is unclear. Flaky card: tester finds the cause first. In the app →
 dev → steps 5–7; in the test, or the test removed → steps 5–7.
 Merging stays one at a time — main is protected with "branch up to date", so
-after each merge, `gh pr update-branch` the next ready PR and let its CI rerun.
+after each merge, bring main into the next ready PR (step 7) and let its merge check run.
 Several PRs waiting on that is expected; the parallel work upstream of the merge
 is where the time is saved.
 
@@ -298,7 +313,9 @@ is where the time is saved.
    User signs off → Accepted.
 4. Dispatch scribe → docs for the feature on branch `docs-f<n>`; Overseer opens the
    PR and auto-merges it (steps 5 and 7).
-5. Prune team/lessons.md (Lessons loop), `/compact`, then Pick the next feature.
+5. Add the feature's main flow test to `smoke:` (architecture.md ## Tests), and drop the
+   least useful one when it takes over about 2 minutes.
+6. Prune team/lessons.md (Lessons loop), `/compact`, then Pick the next feature.
 
 ## Dispatch rules
 Agents receive only their contract inputs, never conversation history:
@@ -470,7 +487,7 @@ Promote, don't accumulate: a lesson that is really a standard moves to
 architecture.md ## Conventions (project-wide) and the line is removed. One that
 belongs to every project is a candidate for .claude/skills/standards/ — note it
 for the User at Feature acceptance. Over ~40 lines → prune before appending.
-At Feature acceptance step 5, drop lessons that were promoted or no longer apply.
+At Feature acceptance step 6, drop lessons that were promoted or no longer apply.
 
 ## team/ and .worktrees/ stay local
 team/ is the team's working state, not project source — the installer gitignores

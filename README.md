@@ -128,13 +128,18 @@ with a severity and a one-line repro. An Open critical/high bug is fixed before 
 story; medium/low are worked before the feature's acceptance. Each bug is fixed test-first:
 tester writes a failing regression test, dev makes it pass.
 
-**Which tests run when.** The full suite runs once per PR, in the merge check. Before
+**Which tests run when.** The full suite runs once per card, in the merge check, on the code
+that will be merged. No agent runs it before that, and it is skipped when the same files
+already passed it, also when a session starts. Before
 that, the tester runs every test related to the change, old ones included, and records the
 result against that exact code (`run-tests.mjs` in the standards skill). The reviewer
 reads that result, judges the tests themselves, and reruns only if the code changed since.
 The dev runs lint, typecheck and the few tests on the files it touched. Lint and typecheck
 always go first and stop the run when they fail, so a small slip never costs a test run. A change to shared code (database, contracts, common components, config)
-runs everything, and so does any change the team can't relate to tests. The commands and
+runs the tests of everything that imports it, the browser flows of the card's own domain,
+and a short set of flows that opens each finished feature (`smoke:`). What that gives up: a
+break in a flow outside those shows at the merge check, after the review instead of before
+it. It still can't be merged. The commands and
 the links that imports don't show live in `team/architecture.md` `## Tests`.
 
 **Property tests.** For a rule that must never break (an invariant, a round trip, an action

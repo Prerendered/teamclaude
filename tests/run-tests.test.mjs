@@ -21,7 +21,7 @@ const setUp = () => {
   const commit = (file, text) => { writeFileSync(path.join(repo, file), text); git('add', '-A'); git('commit', '-q', '-m', 'x'); };
   git('init', '-q', '-b', 'main');
   commit('a.txt', '1');
-  const record = (by, ...commands) => spawnSync(process.execPath, [RUNNER, '--by', by, '--scope', 'related', ...commands], { cwd: repo, encoding: 'utf8' });
+  const record = (by, ...commands) => spawnSync(process.execPath, [RUNNER, '--by', by, ...commands], { cwd: repo, encoding: 'utf8' });
   const check = (by) => spawnSync(process.execPath, [RUNNER, '--check', '--by', by], { cwd: repo, encoding: 'utf8' });
   let agents = 0;
   const newAgent = (prompt = `Task: x\nWorkdir: ${repo}  (the story worktree)\nBranch: us-1`) => {
@@ -113,10 +113,91 @@ test('a cheap check that fails stops the run before the tests', () => {
   assert.equal(record('dev', '--first', 'echo only-typecheck').status, 0);
 });
 
-test('refuses a run with no command or no scope', () => {
+test('refuses a run with no command, and an agent asking for the full suite', () => {
   const { repo, record } = setUp();
   assert.equal(record('dev').status, 2);
-  assert.equal(spawnSync(process.execPath, [RUNNER, '--by', 'dev', 'echo'], { cwd: repo }).status, 2);
+  const run = (scope) => spawnSync(process.execPath, [RUNNER, '--by', 'tester', '--scope', scope, 'echo ran'], { cwd: repo, encoding: 'utf8' });
+  assert.equal(run('related').status, 0);
+  assert.equal(run('everything').status, 2);
+  assert.doesNotMatch(run('everything').stdout, /ran/);
+});
+
+const FULL = 'echo full-suite';
+const setUpWithOrigin = () => {
+  const it = setUp();
+  const origin = path.join(it.repo, '..', 'origin.git');
+  spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+  it.git('remote', 'add', 'origin', origin);
+  it.git('push', '-q', '-u', 'origin', 'main');
+  it.git('checkout', '-q', '-b', 'us-7-files');
+  const mergeCheck = (...commands) => spawnSync(process.execPath, [RUNNER, '--merge-check', ...commands], { cwd: it.repo, encoding: 'utf8' });
+  return { ...it, mergeCheck };
+};
+
+test('the merge check runs once on the same files, on the branch and then on main', () => {
+  const { git, commit, mergeCheck } = setUpWithOrigin();
+  commit('a.txt', '2');
+  const first = mergeCheck('--first', 'echo lint', FULL);
+  assert.equal(first.status, 0);
+  assert.match(first.stdout, /full-suite[\s\S]*recorded: PASSED · by merge-check · full/);
+  const again = mergeCheck('--first', 'echo lint', FULL);
+  assert.equal(again.status, 0);
+  assert.match(again.stdout, /^ALREADY PASSED/);
+  git('checkout', '-q', 'main');
+  git('merge', '-q', '--squash', 'us-7-files');
+  git('commit', '-q', '-m', 'squashed');
+  git('push', '-q');
+  assert.match(mergeCheck('--first', 'echo lint', FULL).stdout, /^ALREADY PASSED/, 'the squash put the same files on main');
+  assert.match(mergeCheck('echo another suite').stdout, /recorded: PASSED/, 'a pass of other commands proves nothing about these');
+  commit('a.txt', '3');
+  assert.match(mergeCheck('--first', 'echo lint', FULL).stdout, /recorded: PASSED/);
+});
+
+test('related tests, a failure and a flaky pass never stand in for the merge check', () => {
+  const { repo, commit, record, mergeCheck } = setUpWithOrigin();
+  commit('a.txt', '2');
+  record('tester', 'echo related');
+  assert.match(mergeCheck(FULL).stdout, /recorded: PASSED/);
+  commit('a.txt', '3');
+  const flaky = `node -e "process.exit(require('fs').existsSync('../fixed') ? 0 : 5)"`;
+  assert.equal(mergeCheck(flaky).status, 1);
+  writeFileSync(path.join(repo, '..', 'fixed'), '');
+  assert.equal(mergeCheck(flaky).status, 3, 'passed after failing on the same files');
+  const again = mergeCheck(flaky);
+  assert.equal(again.status, 3, 'still flaky, without a new run');
+  assert.match(again.stdout, /^ALREADY PASSED after failing/);
+  assert.equal(mergeCheck('--first', FULL).status, 2, 'cheap checks alone are no suite');
+  commit('a.txt', '4');
+  assert.equal(mergeCheck(FULL).status, 0);
+  record('tester', 'exit 1');
+  assert.doesNotMatch(mergeCheck(FULL).stdout, /ALREADY PASSED/, 'something failed on these files after the pass');
+});
+
+test('the merge check refuses files that would not reach main as they are', () => {
+  const { repo, git, commit, mergeCheck } = setUpWithOrigin();
+  writeFileSync(path.join(repo, 'forgotten.txt'), 'not committed');
+  const dirty = mergeCheck(FULL);
+  assert.equal(dirty.status, 2);
+  assert.match(dirty.stderr, /forgotten\.txt/);
+  mkdirSync(path.join(repo, 'team'));
+  writeFileSync(path.join(repo, 'team', 'log.jsonl'), 'a tracked team/ changes with every step');
+  git('add', '-A', '--', 'team'); git('commit', '-q', '-m', 'x');
+  commit('a.txt', '2');
+  assert.equal(mergeCheck(FULL).status, 0);
+  writeFileSync(path.join(repo, 'team', 'log.jsonl'), 'one more line');
+  assert.match(mergeCheck(FULL).stdout, /^ALREADY PASSED/);
+  git('checkout', '-q', '--', 'team');
+  git('checkout', '-q', 'main');
+  commit('b.txt', 'main moved');
+  git('push', '-q');
+  git('checkout', '-q', 'us-7-files');
+  const behind = mergeCheck(FULL);
+  assert.equal(behind.status, 2, 'passed before, but main moved');
+  assert.match(behind.stderr, /behind origin\/main/);
+  git('merge', '-q', '--no-edit', 'main');
+  assert.match(mergeCheck(FULL).stdout, /recorded: PASSED/);
+  git('remote', 'set-url', 'origin', path.join(repo, '..', 'gone.git'));
+  assert.equal(mergeCheck(FULL).status, 2);
 });
 
 test('a builder with passing tests may finish', () => {
@@ -161,12 +242,12 @@ test('the standards check runs first by itself, reads the main checkout\'s gloss
   writeFileSync(path.join(worktree, 'a.ts'), '');
   git('-C', worktree, 'add', '-A');
   save('const routine = 1\n');
-  const red = run('--scope', 'related', 'echo tests-ran');
+  const red = run('echo tests-ran');
   assert.equal(red.status, 1);
   assert.match(red.stdout, /a\.ts:1  \[names\]/);
   assert.doesNotMatch(red.stdout, /tests-ran/);
   save('const workout = 1\n');
-  assert.equal(run('--scope', 'related', 'echo tests-ran').status, 0);
+  assert.equal(run('echo tests-ran').status, 0);
   const read = run('--check');
   assert.equal(read.status, 0);
   assert.match(read.stdout, /check-standards\.mjs\n  exit 0/);
