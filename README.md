@@ -96,9 +96,9 @@ DELIVERY LOOP — one feature at a time (open critical/high bug first)
    │              │  (dev runs typecheck + the few tests on the files it touched)
    │              └ QUESTION: technical → planner on fable · feature → User
    ├► tester ─── runs every test related to the change, records the result + commit
-   ├► reviewer ─ check: lint, typecheck, tester's result, test quality, standards, plan
    ├► Overseer ─ opens the PR
-   ├► reviewer ─ PR review posted on GitHub (+ security if sensitive)
+   ├► reviewer ─ one review, posted on the PR: lint, typecheck, tester's result, test
+   │             quality, criteria, plan, standards, design (+ security if sensitive)
    └► auto-merge on green CI (the full test suite) ─► story Done
    │                 any FAIL ─► back to dev (escalate after 2)
    │

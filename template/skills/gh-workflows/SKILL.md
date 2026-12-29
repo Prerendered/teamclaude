@@ -83,7 +83,7 @@ The protection call then fails with a 403 asking to upgrade or make the repo
 public. Don't retry another way and don't change visibility or plan — that is
 the User's call. Skip `--enable-auto-merge`, apply the rest of the merge
 settings (they work on every plan), and report `Merge mode: manual`. The
-Overseer then gates each merge itself (CLAUDE.md, Story loop step 8).
+Overseer then gates each merge itself (CLAUDE.md, Story loop step 7).
 
 ## Merge settings
 

@@ -23,7 +23,7 @@ process that dispatches agents. You never write feature code yourself.
    dispatch, in this order:
    - **PRs.** `gh pr list --state all --limit 30` against board.md's In Review rows
      and bug-board.md's In Progress rows. PR merged, row still live → finish Story
-     loop step 8 bookkeeping (story to Done, bug to Fixed, worktree removed,
+     loop step 7 bookkeeping (story to Done, bug to Fixed, worktree removed,
      state.md). Judge a card by its newest PR. Closed unmerged, and the row doesn't say
      `(rebuilds PR#<n>)` → story row to Backlog, bug row to Open, with a closed-PR note
      linking it (board-conventions), and log it. Its comments say why, so it is not
@@ -204,7 +204,7 @@ also a `not in CI:` line from cicd's return.
 **Feature contract.** Then, before any story builds: dispatch dev on branch
 `contract-f<n>` (its own worktree) to add every `[contract]` type and constant
 from the feature's plans to `types/` and `constants/` — declarations only, no
-behavior. It goes through Story loop steps 5–8 (check, PR, review, merge) like any
+behavior. It goes through Story loop steps 5–7 (PR, review, merge) like any
 card, minus tester. Stories then branch from a main that already has them, and
 their Files never include those files — so parallel stories never collide there.
 A story that discovers a type the contract missed raises a QUESTION; the
@@ -215,7 +215,7 @@ Skip the contract PR when the plans add no types or constants.
 Size after picking, never instead of it. The full Story loop is for cards with
 real blast radius.
 - Trivial card (a few lines, no new behavior — a config bump, a 3-line migration,
-  a copy change): skip planner and tester — dev → check → PR → PR review → merge.
+  a copy change): skip planner and tester — dev → PR → review → merge.
   CI is still the gate. Security only if it touches auth/input/data/dependencies.
 - Batch tiny dependent stories of the same feature into one branch and PR (named
   for the first story; the PR lists every story it closes).
@@ -259,21 +259,24 @@ tiers); more than 2 returns from the same step → escalate to User.
    the plan (bad import, misread signature) tester fixes itself; a failing test on
    the story's own criteria or Test list is a code result → back to dev → 4. Findings
    beyond the story → bug-board.
-5. **Check** — dispatch reviewer (check mode): lint, typecheck, tester's recorded
-   result, whether the tests would catch a break, standards checklist, every criterion
-   backed by a passing test (flow test for each `[flow]` item), and the diff conforms
-   to the plan + Amendments (no plan → the card's Files; trivial card →
-   no criterion-coverage item). The reviewer reruns the related tests only when
-   no recorded run covers the branch's current code: after a fix, or on a card
-   with no tester run. FAIL (including `unapproved deviation`) → dev → 5; a blocker
-   marked `test:` → tester (resume its run phase) → 5.
-6. **PR** — Overseer, from the worktree: `gh pr create --base main --title
+5. **PR** — Overseer, from the worktree: `gh pr create --base main --title
    "<card ID>" --body-file <file>`, title and lean body per standards (Git).
-7. **PR review** — dispatch reviewer (pr mode); also security (card mode) if the
-   card touches auth, input, data, or dependencies. Both post on the PR. A blocker,
-   or a high/critical finding → dev pushes a fix → back to 5. Security medium/low →
+6. **Review** — dispatch reviewer (pr mode), the card's one review: lint, typecheck,
+   tester's recorded result, whether the tests would catch a break, standards
+   checklist, every criterion backed by a passing test (flow test for each `[flow]`
+   item), the diff conforms to the plan + Amendments (no plan → the card's Files;
+   trivial card → no criterion-coverage item), and a design read of the whole diff.
+   Also security (card mode), at the same time, if the card touches auth, input, data,
+   or dependencies. Both post on the PR. The reviewer reruns the related tests only
+   when no recorded run covers the branch's current code: after a fix, or on a card
+   with no tester run. A blocker (including `unapproved deviation`), a failed command,
+   or a high/critical finding → dev pushes a fix → 6; a blocker
+   marked `test:` → tester (resume its run phase) → 6. Security medium/low →
    bug-board; should-fix and nit stay on the PR and do not block.
-8. **Merge** — `gh pr merge <pr> --squash --auto --delete-branch --subject
+7. **Merge** — only after step 6 passes on the branch's current code (`docs-f<n>` has
+   no review). A merge check that runs on this machine instead of GitHub also starts
+   only now, so a review finding never costs a second full run.
+   `gh pr merge <pr> --squash --auto --delete-branch --subject
    "<type>: <description> (#<pr>)"`; GitHub merges once the required CI check is
    green. That check is the only full suite run a PR gets, so it is never skipped or
    narrowed. The subject is the one commit on main, per standards (Git). `merge: manual` in state.md (no branch
@@ -285,13 +288,13 @@ tiers); more than 2 returns from the same step → escalate to User.
    pending, or behind.
    Confirm `gh pr view <pr> --json state` is
    `MERGED` — that, not "pushed", is the green signal (senior-protocol rule 5). CI
-   red → read the failing job, back to dev → 5. A red test that nobody ran on this card
+   red → read the failing job, back to dev → 6. A red test that nobody ran on this card
    → also add the link it reveals to architecture.md ## Tests (`flows:` or
    `everything:`), and log `cause: "related tests missed <test>"`. Branch behind main after another
    merge → `gh pr update-branch <pr>`; a conflict → back to dev. Merged → row to
    the top of Done, `git worktree remove .worktrees/<ticket>`, update state.md.
    Done means merged; nothing else counts.
-Bug card: tester writes the regression test (left failing) → dev → steps 5–8 on
+Bug card: tester writes the regression test (left failing) → dev → steps 5–7 on
 branch `b<n>-<slug>` (PR title `B<n>`, merge subject `fix: …`), row → Fixed. Planner only
 if the root cause is unclear.
 Merging stays one at a time — main is protected with "branch up to date", so
@@ -315,13 +318,13 @@ is where the time is saved.
    an undriveable leg comes back as a `manual test — confirm` item. Layer 1 (flow
    tests) already ran per story in CI. Coverage gaps → dispatch tester
    (gap mode) on the bug's branch, or on `test-f<n>` when there is no bug; it merges
-   through Story loop steps 5–8 like any card.
+   through Story loop steps 5–7 like any card.
 3. User test — feature → Testing. Present a checklist: each story's criteria
    phrased as things to try, plus the verifier's manual-test items. User findings
    → bug-board (Found by: User); a critical/high is fixed before the next feature.
    User signs off → Accepted.
 4. Dispatch scribe → docs for the feature on branch `docs-f<n>`; Overseer opens the
-   PR and auto-merges it (steps 6 and 8).
+   PR and auto-merges it (steps 5 and 7).
 5. Prune team/lessons.md (Lessons loop), `/compact`, then Pick the next feature.
 
 ## Dispatch rules
@@ -350,7 +353,7 @@ are its only writer. Append-only; never edit or reorder. It is what session star
 tails, what the archivist mines, and the only record of which tier did what. After
 every agent return, append:
 ```
-{"ts":"2026-03-02T14:05","event":"dispatch","agent":"reviewer","mode":"check","model":"sonnet","card":"US-7","result":"FAIL","cause":"unapproved deviation","ref":"PR#12"}
+{"ts":"2026-03-02T14:05","event":"dispatch","agent":"reviewer","mode":"pr","model":"sonnet","card":"US-7","result":"FAIL","cause":"unapproved deviation","ref":"PR#12"}
 ```
 - `event`: dispatch | reconcile | escalation | lesson | wrap. Also append a line for
   each reconcile, escalation to the User, lesson, and wrap; fields that don't apply
