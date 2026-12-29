@@ -39,5 +39,6 @@ thresholds are starting estimates, not measurements: replace them as runs accumu
 | `/compact` at feature boundaries | context anxiety in Sonnet-4.5-era models | current models; log.jsonl + state.md now carry the memory | keep as cost hygiene only; stop treating it as correctness |
 | session-start reconcile | a session dying mid-work, which any model can do | — | keep; model-independent |
 | dispatch log | no single record of what ran, on which tier | — | keep; model-independent |
+| Intake, Onboarding, and Setup in the `project-setup` skill, read on demand | instructions every session and agent loads, though a project needs them once | the Overseer acts on one of those phases without reading the file (its transcript shows no read) | move the text back into CLAUDE.md |
 | lessons loop | agents repeating a mistake a fresh context can't remember | lessons stop recurring, and new lines add nothing a plan already had | keep the file for the User-found bugs only |
 | archivist and repertoire | nothing carries over between projects | — | keep; model-independent |

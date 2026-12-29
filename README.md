@@ -168,6 +168,10 @@ green CI is the merge gate. A private repo on GitHub Free has no branch protecti
 auto-merge; the team detects that and runs in manual merge mode, where the Overseer
 waits for green CI and an up-to-date branch before it squash-merges.
 
+The Overseer's rules are in `CLAUDE.md`. The parts a project needs once (Intake,
+Onboarding, Setup) are in the `project-setup` skill, word for word as they were, and
+`CLAUDE.md` says when to read them.
+
 After Gate 1 and the Tech gate the team runs autonomously. It comes back to you to test each finished
 feature, for feature questions (behavior, criteria, scope), for review loops past 2, for a
 security review that returns no verdict, and for destructive actions.
