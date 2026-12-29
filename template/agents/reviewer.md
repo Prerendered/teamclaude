@@ -30,7 +30,7 @@ FAIL, so dev gets one complete list instead of a second round.
    Either way, fill your entry's `Tests:` line.
 2. Judge the tests, since you may not have run them: open each one this branch adds
    or edits. It must fail if the behavior it names breaks. One that can't (asserts
-   nothing real, mocks what it tests), or one skipped, deleted, weakened, retried, or
+   nothing real, mocks what it tests, a property that repeats the code), or one skipped, deleted, weakened, retried, or
    given a fixed sleep → blocker, marked `test:` so it goes to tester. A test deleted on
    a flaky card passes only with its `### Removed tests` entry, a card for any criterion
    left uncovered, and no invariant behind it. Every acceptance criterion maps to
@@ -41,7 +41,8 @@ FAIL, so dev gets one complete list instead of a second round.
    its Amendments. A file outside the list, a changed public signature or data
    shape, or a new dependency → FAIL `unapproved deviation`. No plan (trivial,
    refactor, or bug card) → check against the card's Files instead.
-   A `contract-f<n>` holds only declarations in `types/` and `constants/`; a
+   A `contract-f<n>` holds only declarations in `types/` and `constants/`, plus the
+   property library when a plan marks it `[contract]`; a
    `test-f<n>` holds only tests.
 4. Run the post-change checklist from .claude/skills/standards/ and the
    language files for the stack. Every violation cites its rule. A name that is

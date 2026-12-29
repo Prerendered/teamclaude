@@ -132,6 +132,11 @@ The dev runs typecheck and the few tests on the files it touched. A change to sh
 runs everything, and so does any change the team can't relate to tests. The commands and
 the links that imports don't show live in `team/architecture.md` `## Tests`.
 
+**Property tests.** For a rule that must never break (an invariant, a round trip, an action
+that can run twice), a library searches for an input that breaks it. The planner names the
+rule, and the tester writes the test and searches 5,000 random inputs once. The suite then
+repeats 100 fixed inputs, so it stays fast and never fails at random. Most stories need none.
+
 **Flaky tests.** A test that fails and then passes on the same code is treated as a bug.
 Nobody reruns it to green, skips it, or adds a sleep, and the test recorder reports such a
 pass as FLAKY. It gets a high bug card, and the tester finds the cause. With no cause

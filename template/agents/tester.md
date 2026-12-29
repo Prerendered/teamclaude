@@ -28,10 +28,14 @@ against the real code.
    Items marked `[flow]` are flow tests per .claude/skills/e2e-verification/
    layer 1: start where the user starts, assert what the user sees, through the
    real logic and storage — fake only true externals, at their boundary.
+   Items marked `[property]` follow .claude/skills/standards/property-tests.md; a story
+   without one gets none.
 2. Write unit tests for every lib/ utility and pure function the story
    introduced — the tester owns all test authoring; dev writes none.
 3. Attack beyond the criteria: boundary values, race conditions, and the
-   stack-specific failure classes named in the scaffold skill.
+   stack-specific failure classes named in the scaffold skill. A property test that is
+   new, or whose code changed → search it once with the `property search:` command,
+   outside the recorder.
 4. Verification gate (senior-protocol rule 5): commit your tests first, then, on a
    clean tree, run every test related to the change through the recorder (standards,
    Which tests to run) so the real exit code reaches you — never pipe it through
@@ -78,6 +82,7 @@ gap>`; the plan is the contract, so never add it silently.
 ## Done when
 - Every criterion and Test list item has a named test case, committed and pushed.
 - Every new lib/ utility and pure function has unit tests.
+- Every new or changed property was searched once; each counterexample fails a test.
 - Risk assessment lists each failure class considered with finding or "clear".
 - Every finding has a bug-board card with a repro.
 - Bug card dispatch: the regression test exists and fails for the stated reason.

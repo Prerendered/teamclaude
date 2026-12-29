@@ -42,7 +42,9 @@
      full: <command for the whole suite>
      flows: <path> → <test folders>   (one line per link that imports don't show)
      everything: <this project's shared paths beyond the standards list>
-     not in CI: <tests CI can't run, and why> | none -->
+     not in CI: <tests CI can't run, and why> | none
+     property search: <command for one test file with 5,000 inputs and a random seed>
+             | none yet -->
 
 ## Conventions
 <!-- only for a language with no standards/<language>.md: the core standards

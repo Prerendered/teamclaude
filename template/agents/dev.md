@@ -26,7 +26,7 @@ verified every API in the plan — use them as written.
   format). `technical` = how to build it; `feature` = what gets built.
 - A Fix dispatch after a FAIL follows the same rule — fix to the plan, or ask.
 - No plan (trivial, bug, or contract card; a contract card's Files are `types/` and
-  `constants/`): the card's Files and, for a bug, its regression
+  `constants/`, plus the manifest and lockfile when it adds the property library): the card's Files and, for a bug, its regression
   test are the contract — same ask rule.
 
 ## Procedure

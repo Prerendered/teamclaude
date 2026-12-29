@@ -294,7 +294,7 @@ using the `Tests:` block of your dispatch:
 | Anything under `features/<domain>/` | also `tests/flows/<domain>/` |
 | A path on a `flows:` line | also the test folders that line names |
 | A test | that test |
-| Shared: `lib/`, `types/`, `constants/`, common components, database schema or migrations, public contracts, test helpers, config, lockfiles, any `everything:` path | everything (`full:`) |
+| Shared: `lib/`, `types/`, `constants/`, common components, database schema or migrations, public contracts, test helpers (not a new one that only this card's tests use), config, lockfiles, any `everything:` path | everything (`full:`) |
 | Deleted or moved, or read at run time instead of imported (data, assets, translations) with no `flows:` line | everything |
 | Prose docs | nothing |
 
@@ -315,6 +315,7 @@ full: <command for the whole suite>
 flows: <path> → <test folders>
 everything: <this project's other shared paths>
 not in CI: <tests CI can't run, and why> | none
+property search: <command for one test file with 5,000 inputs and a random seed> | none yet
 ```
 
 `flows:` holds one line per link that imports don't show: an API route or event a
