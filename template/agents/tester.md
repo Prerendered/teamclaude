@@ -23,6 +23,9 @@ against the real code.
    list and every acceptance criterion, in the separate test tree
    mirroring the source per .claude/skills/standards/ (Tests + the language file) — never co-located
    (no `#[cfg(test)] mod tests`, no `*.test.*` beside source), on any stack.
+   Update each file under the plan's ## Old tests that change to what it says, and nothing
+   else in it. A file added to that list later comes to you as an Amendment: the same, in
+   whichever phase you are. Any other old test that contradicts the plan is a QUESTION.
    A test's name says what it pins; which criterion it covers goes in
    team/test-report.md, never in the test file (standards, Comments).
    Items marked `[flow]` are flow tests per .claude/skills/e2e-verification/
@@ -57,7 +60,7 @@ against the real code.
    its card (severity high) without measuring it here: the Flaky card does that.
    Bug card dispatch (before dev): write one regression test that reproduces the
    repro line and confirm it fails for the stated reason — that test is dev's
-   target. Run only that test, without the recorder. Steps 1–3 do not apply.
+   target. Existing tests that expect the bug: update them now too, and name each in your report. Run only that test, without the recorder. Steps 1–3 do not apply.
    Flaky card (before dev; steps 1–3 do not apply):
    a. Measure it: `node .claude/skills/standards/run-tests.mjs --by tester --repeat 20
       "<command>"` on the test alone, then on its whole folder. This is diagnosis, never

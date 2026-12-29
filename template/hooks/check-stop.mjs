@@ -57,7 +57,7 @@ const main = () => {
   }
   writeFileSync(triesFile, String(tries + 1));
   console.log('teamclaude: tests are not passing');
-  console.error(`You can't finish yet: ${problem}\nFix the code, commit, and run them again. Never edit a test to make it pass. If a failing test contradicts the plan, or you can't fix it, return a QUESTION instead.`);
+  console.error(`You can't finish yet: ${problem}\nFix the code, commit, and run them again. Never edit a test to make it pass. If a failing old test contradicts the plan and isn't on its list of old tests that change, or you can't fix it, return a QUESTION instead.`);
   process.exitCode = 2;
 };
 

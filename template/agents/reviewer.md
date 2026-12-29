@@ -33,7 +33,10 @@ FAIL, so dev gets one complete list instead of a second round.
 2. Judge the tests, since you may not have run them: open each one this branch adds
    or edits. It must fail if the behavior it names breaks. One that can't (asserts
    nothing real, mocks what it tests, a property that repeats the code), or one
-   skipped, deleted, weakened, retried, or given a fixed sleep → blocker, marked `test:` so it goes to tester. A test deleted on
+   skipped, deleted, weakened, retried, or given a fixed sleep → blocker, marked `test:` so it goes to tester.
+   On a card with a plan, so is an old test changed in a way that neither its ## Old tests
+   that change nor its Test list or Amendments explain, and one that no longer checks what it
+   did apart from that change. A test deleted on
    a flaky card passes only with its `### Removed tests` entry, a card for any criterion
    left uncovered, and no invariant behind it. Every acceptance criterion maps to
    a passing test in team/test-report.md and on the branch, and every `[flow]` item in

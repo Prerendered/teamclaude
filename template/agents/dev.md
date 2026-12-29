@@ -49,7 +49,9 @@ verified every API in the plan — use them as written.
    mirror tests of the files you changed. That is all dev runs, even for shared code:
    tester adds the flow tests, and the merge check runs the full suite. Bug card: also its regression test.
    After a FAIL: also the test that failed. dev writes no new tests, but must not break
-   the ones tester already wrote. One that fails because the plan changes that behavior
+   the ones tester already wrote. An old test the plan changes is tester's to update: the recorder
+   leaves out the files under the plan's ## Old tests that change until tester has, so leave
+   them out of your mirror tests too. Any other old test that contradicts the plan
    is a `technical` QUESTION, never a test you edit.
 7. Changed anything since that run → run it again; a hook sends you back when the
    committed code has no passing run. Commit per standards (Git) (`feat: …`; fix-ups

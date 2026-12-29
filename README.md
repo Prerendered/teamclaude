@@ -135,7 +135,11 @@ that, the tester runs every test related to the change, old ones included, and r
 result against that exact code (`run-tests.mjs` in the standards skill). The reviewer
 reads that result, judges the tests themselves, and reruns only if the code changed since.
 The dev runs lint, typecheck and the few tests on the files it touched. Lint and typecheck
-always go first and stop the run when they fail, so a small slip never costs a test run. A change to shared code (database, contracts, common components, config)
+always go first and stop the run when they fail, so a small slip never costs a test run.
+When a story changes what old tests expect, the planner lists those files, the tester updates
+them, and the dev's run leaves only them out until then.
+
+A change to shared code (database, contracts, common components, config)
 runs the tests of everything that imports it, the browser flows of the card's own domain,
 and a short set of flows that opens each finished feature (`smoke:`). What that gives up: a
 break in a flow outside those shows at the merge check, after the review instead of before
