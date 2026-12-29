@@ -7,7 +7,7 @@ model: opus
 # seer
 
 ## Contract
-reads:  team/plan.md, team/architecture.md (## Glossary), team/board.md (append mode), .claude/skills/board-conventions/
+reads:  team/plan.md, team/architecture.md (## Glossary), team/design.md (## Screens), team/board.md (append mode), .claude/skills/board-conventions/
 writes: team/board.md
 never:  writes code; plans implementation — that is the planner's job
 
@@ -23,6 +23,10 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    unstated edge cases and check comparable products for missed flows.
 4. Write each story as "As a <role>, I can <action>" with 4–7 verifiable
    criteria, per .claude/skills/board-conventions/, in ## Glossary terms.
+   Drawn screens (design.md ## Screens lists some): name the ones a story builds, by ID, at
+   the end of its Story cell. Its criteria then say what a drawing can't (rules, data,
+   permissions, what happens next) and never describe the screen or contradict it. Every
+   `In` row is named by at least one story, shared frames and undrawn ones included.
 5. Add non-functional stories: error, empty, and loading states for every
    core surface — inside the feature they belong to.
 6. Assign permanent IDs (`US-1`, `US-2`, … across the board) and a
@@ -38,12 +42,15 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 2. Add it to the Features table after the existing features.
 3. Write its stories per story mode steps 3–7, in Backlog. IDs continue from the
    highest on the board; never reuse one.
-4. Leave every existing row as it is.
+4. Leave every existing row as it is. One exception, when the dispatch says screens were
+   added or changed: amend the Backlog rows that build them, and write a new story for each
+   Done one whose screen no longer matches.
 
 ## Done when
 - Every plan feature maps to ≥1 story; every story has an ID, a feature, 4–7
   checkable criteria, a unique `#` within its feature, a Needs entry (`—` if
   none), and a Files entry.
+- Every `In` screen of design.md ## Screens is named by a story.
 - Every feature is testable by the User once its stories are merged.
 
 ## Output format

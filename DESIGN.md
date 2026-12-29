@@ -12,6 +12,7 @@ thresholds are starting estimates, not measurements: replace them as runs accumu
 | Component | Compensates for | Signal it can go | Then |
 |---|---|---|---|
 | planner pins exact signatures and verifies every API | a sonnet dev cannot be trusted to research APIs mid-build | dev QUESTION rate < ~5% over a project (log.jsonl) and dev runs on opus-class | planner writes Approach + Files + Test list; Contract shrinks to the public surface only |
+| finished screens indexed before Gate 1, named on each card, and read by planner, dev and reviewer (Drawn screens) | a summary standing in for the drawing: one project's design system kept a design's colors and parts and lost its layouts, and no story named a screen, so its first feature was rebuilt. Index mode asks about conflicts while they are still cheap | reviewer and verifier find no difference from a drawing over several features, and index mode returns no conflicts | let dev read the drawing alone; keep the index |
 | contract PR before stories | parallel agents inventing divergent types | glossary / `types/` conflicts stop appearing in review-report.md | fold types into the first story that needs them |
 | scout brief before unfamiliar code | builders dumping the repo into context | builders on models with larger effective context and `Explore`-style search | dispatch dev with map.md only |
 | one worktree per ticket | parallel agents corrupting a shared tree, as fixed in `3b996ef` | model-independent | keep |
@@ -32,6 +33,7 @@ thresholds are starting estimates, not measurements: replace them as runs accumu
 | one review per card, on the PR (a pre-PR check mode until v4.0) | a builder can't judge its own work; two passes by the same model over the same diff overlap. The one pass runs on opus | more bugs found by the e2e gate, the feature review, or the User than before v4.0 (bench/results.md, bug-board.md) | bring back a separate pre-PR check for cards that aren't trivial |
 | reviewer and security, PR and feature modes | a builder cannot judge its own work | — | keep; model-independent |
 | verifier drives the real app | checks passing while the running app is broken | — | keep; model-independent |
+| verifier puts each drawn screen beside the built one | nothing before it looks at the running screen: the review reads code | the User and the verifier find no differences over several features | compare one size per screen |
 | UI grading criteria | evaluators drifting lenient on visual work | sub-3 scores stop appearing and the User stops finding UI bugs | keep the criteria for the designer; drop the per-screen scoring |
 | evaluator calibration examples | evaluators drifting lenient without examples | a benchmark run without them finds as many bugs | delete the examples |
 

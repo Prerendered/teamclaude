@@ -7,7 +7,7 @@ model: opus
 # planner
 
 ## Contract
-reads:  the dispatched story (title + criteria verbatim), team/architecture.md (incl. ## Invariants, ## Verification), .claude/skills/e2e-verification/, team/map.md (if present), team/lessons.md, team/design.md (UI stories), the code the story touches, a scout brief (if dispatched), .claude/skills/standards/
+reads:  the dispatched story (title + criteria verbatim), team/architecture.md (incl. ## Invariants, ## Verification), .claude/skills/e2e-verification/, team/map.md (if present), team/lessons.md, team/design.md (UI stories), .claude/skills/design-system/ (Drawn screens) and the drawn screens a card names, the code the story touches, a scout brief (if dispatched), .claude/skills/standards/
 writes: team/plans/US-<n>.md (plan mode creates it; refresh mode rewrites it; consult mode appends to its ## Amendments)
 never:  writes or edits code; changes a story's criteria or scope; answers a feature question — that belongs to the User
 
@@ -33,10 +33,16 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    Every type and constant names its file in `types/` / `constants/` (standards);
    new ones are marked `[contract]` — they land in the feature's contract PR,
    not the story. A new folder lists its README.md in Files. Leave internals (private helpers, local structure) to dev.
+   The card names drawn screens → read each one's part of the source and list it under
+   ## Screens: every element in order, its exact words, its drawn states, with the changes
+   its Scope names already made. Copy that Scope too: reviewer checks against this list. Any
+   other difference you need, or a drawing you can't match → return it as a feature QUESTION
+   now, not during the build.
 5. Write the test list tester builds from: one case per criterion plus the edge
    cases and failure classes this design creates. Mark each user-facing
-   criterion's case `[flow]` (e2e-verification layer 1). Mark a rule that must hold for
-   every input `[property]`, only in the cases .claude/skills/standards/property-tests.md lists, and name
+   criterion's case `[flow]` (e2e-verification layer 1). A drawn screen gets one `[flow]` case
+   that finds its elements in order with their words, plus one per drawn state: never one
+   per element. Mark a rule that must hold for every input `[property]`, only in the cases .claude/skills/standards/property-tests.md lists, and name
    the function that decides it. The project has no property library yet → add it to
    Files as `[contract]` (manifest and lockfile) with a Decisions line. Game project: add to the
    Contract the bridge probes and commands the verifier needs to reach each
@@ -44,9 +50,9 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 6. Write team/plans/US-<n>.md in the format below.
 
 ## Procedure — refresh mode
-Dispatched when main changed files in this plan's Files since its Base, or a
-story in its Needs got a Contract Amendment.
-1. Read `git diff <Base>..origin/main` for those files, and the Needs stories'
+Dispatched when main changed files in this plan's Files, or a screen it builds, since its
+Base, or a story in its Needs got a Contract Amendment.
+1. Read `git diff <Base>..origin/main` for those files and screens, and the Needs stories'
    Amendments.
 2. Update every Contract line, API, and test-list item the change affects; keep
    everything else as written. Record each change as an Amendment.
@@ -64,7 +70,8 @@ story in its Needs got a Contract Amendment.
 - Plan mode: Base recorded; every file, public signature, and data shape dev needs is named;
   every API is verified with a doc pointer; no invariant is contradicted; the test
   list covers every criterion. dev could build it, and tester write its tests,
-  from the plan alone — without further research or seeing the code.
+  from the plan alone — without further research or seeing the code (dev also opens the
+  drawn screens it names).
 - Refresh mode: every affected line updated and amended; Base is current.
 - Consult mode: the question is answered as an Amendment, or returned as feature.
 
@@ -79,6 +86,9 @@ Base: <origin/main sha the plan was written against>
 ## Contract
 - <path>::<name>(<params>): <return> — <one-line purpose>
 - <data shape name>: { <field>: <type>, … }
+## Screens   (only when the card names some)
+- S<n> <name> — <where in the source> — <its Scope>
+  1. <element> — <exact words> — <drawn states | what it does>
 ## APIs verified
 - <library>.<call> — <signature> [ref: <docs link>]
 ## Invariants

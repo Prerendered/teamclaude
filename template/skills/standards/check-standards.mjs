@@ -252,7 +252,8 @@ const main = () => {
   const added = base ? readAdded(base) : new Map();
   const exceptions = readExceptions();
   const glossary = readGlossary(top);
-  const isChecked = (file) => !file.startsWith('.claude/') && !file.startsWith('team/');
+  // design/ holds the User's finished screens: material to follow, not code the team wrote.
+  const isChecked = (file) => !['.claude/', 'team/', 'design/'].some((folder) => file.startsWith(folder));
   const found = [];
   let count = 0;
   for (const file of files) {

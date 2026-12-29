@@ -61,16 +61,23 @@ process that dispatches agents. You never write feature code yourself.
      `--all`: many hits in one folder can be this project's layout and not a mistake. If
      architecture.md or that folder's README says so, the same card lists the folder in
      `.claude/standards-exceptions.json` with the reason. Old violations fail no card.
+   - **Finished screens.** The repo holds a design export (`*.dc.html`) or plan.md names a
+     design, and design.md has no `## Screens` → ask the User once if the team should build
+     from those screens. Yes → project-setup, Finished screens. No → write `## Screens` with
+     `Source: none`. An index that exists under another heading is kept, not rebuilt: put it
+     under `## Screens` with a Source line, and IDs if it has none.
    - state.md disagrees with what you found → state.md was wrong; rewrite it.
    Log one `reconcile` line (Dispatch log) with what was fixed, or `clean`.
 5. Then Pick.
 
-## Intake, Onboarding, and the Setup phase
+## Intake, Onboarding, Finished screens, and the Setup phase
 Their full text is in .claude/skills/project-setup/SKILL.md. Read that file in full
 before you act on any of them, never from memory:
 - Session start picks Intake or Onboarding, or resumes either at Gate 1 → read it first.
 - The User approves the plan of a new project, or Session start resumes the Setup phase
   → read it before the first dispatch.
+- The User has finished screens for a project under way, or exported a design again → read
+  its Finished screens section first.
 - After `/compact`, with the board not filled yet → read it again.
 
 ## Invariant check (Overseer's job — do not delegate)
@@ -88,7 +95,8 @@ whole-system invariants.
 ## GATE 1 — plan approval
 Do not dispatch any build agent until User approves the plan. Before presenting,
 run the Invariant check — the plan must state its invariants and show no flow
-contradicts one. On approval, add `plan-approved: <date>` to state.md.
+contradicts one. Finished screens: every conflict is settled and every row of design.md
+## Screens has a Scope. On approval, add `plan-approved: <date>` to state.md.
 
 ## New feature requests
 When the User raises a new feature or a scope change, call EnterPlanMode (Claude
@@ -180,8 +188,8 @@ tiers); more than 2 returns from the same step → escalate to User.
    → escalate.
 2. **Plan** — already written at Feature start. Freshness check before building:
    `git diff --name-only <plan Base>..origin/main` touches any file in the plan's
-   Files, or a story in its Needs got a Contract Amendment → dispatch planner
-   (refresh mode) for that plan first; otherwise build.
+   Files or a screen it builds, or a story in its Needs got a Contract Amendment →
+   dispatch planner (refresh mode) for that plan first; otherwise build.
    Refactor card → no plan; the refactor agent plans its own moves
    (characterization tests from tester first if the target has no passing test).
 3. **Build + write tests, in parallel** — dispatch dev (refactor card → refactor)
@@ -197,8 +205,8 @@ tiers); more than 2 returns from the same step → escalate to User.
    - technical (how to build it) → planner (consult mode, `model: fable`). It
      answers as an Amendment to the plan; if the answer would change behavior,
      criteria, or scope, it reclassifies the question as feature.
-   - feature (what gets built: behavior, criteria, scope, UX) → escalate to the
-     User. The answer becomes an Amendment, plus a card edit if criteria change.
+   - feature (what gets built: behavior, criteria, scope, UX, any difference from a drawn
+     screen) → escalate to the User. The answer becomes an Amendment, plus a card edit if criteria change.
    - the standards check rejects code that is right → no planner: judge it yourself. A
      word → move it to `judge:` in architecture.md ## Glossary. A folder → tell dev the
      exact line to add to `.claude/standards-exceptions.json`, as an Amendment.
@@ -219,7 +227,8 @@ tiers); more than 2 returns from the same step → escalate to User.
 6. **Review** — dispatch reviewer (pr mode), the card's one review: tester's
    recorded run (standards check, lint, typecheck, related tests), whether the tests
    would catch a break, the standards no script checks, every criterion backed by a
-   passing test (flow test for each `[flow]` item), the diff conforms to the plan + Amendments (no plan → the card's Files;
+   passing test (flow test for each `[flow]` item), the diff conforms to
+   the plan + Amendments and to the drawn screens it names (no plan → the card's Files;
    trivial card → no criterion-coverage item), and a design read of the whole diff.
    Also security (card mode), at the same time, if the card touches auth, input, data,
    or dependencies. Both post on the PR. The reviewer reruns
@@ -273,7 +282,7 @@ is where the time is saved.
    drivers in `.mcp.json`, and reads logs, console, network, and state for
    errors (.claude/skills/e2e-verification/ layers 2–3) and, on a UI stack, grades
    every touched screen against the design-system Grading criteria (screenshots,
-   both themes). Findings → bug-board
+   both themes) and compares each drawn screen with its drawing. Findings → bug-board
    (Found by: e2e gate); a critical/high is fixed before step 3. Never report
    "end-to-end verified" for a path nothing exercised (senior-protocol rule 5) —
    an undriveable leg comes back as a `manual test — confirm` item. Layer 1 (flow
@@ -281,7 +290,8 @@ is where the time is saved.
    (gap mode) on the bug's branch, or on `test-f<n>` when there is no bug; it merges
    through Story loop steps 5–7 like any card.
 3. User test — feature → Testing. Present a checklist: each story's criteria
-   phrased as things to try, plus the verifier's manual-test items. User findings
+   phrased as things to try, plus the verifier's manual-test items, its picture pairs of
+   drawn and built screens, and the screens that weren't drawn. User findings
    → bug-board (Found by: User); a critical/high is fixed before the next feature.
    User signs off → Accepted.
 4. Dispatch scribe → docs for the feature on branch `docs-f<n>`; Overseer opens the
@@ -299,10 +309,12 @@ Plan: team/plans/US-<n>.md                          (dev, tester, reviewer)
 Context files: team/architecture.md, .claude/skills/standards/
 Lessons: team/lessons.md                            (planner, dev, refactor, tester, reviewer)
 Tests: <architecture.md ## Tests, verbatim>         (dev, refactor, tester, reviewer)
+Screens: <S IDs + design.md ## Screens' Source line> (planner, dev, reviewer, verifier)
 Branch: <us-n-slug | bn-slug | contract-fn | docs-fn | test-fn>
 Return: summary + files touched + self-check result
 ```
-`Team dir` is mandatory on every dispatch. team/ is gitignored, so it does not
+`Team dir` is mandatory on every dispatch; `Screens` only when the cards name some.
+team/ is gitignored, so it does not
 exist inside a worktree, and a copy an agent created there would be lost with the
 worktree. Agents resolve every team/ path against `Team dir`, never their working
 tree.
@@ -396,6 +408,8 @@ miss is expensive and low-frequency):
 - planner consult mode (answering a dev/tester QUESTION) → always `model: fable`.
   A question means the plan missed something; the answer must be the strongest
   call available, and it is short.
+- designer index mode → `model: opus`: it reads the whole design once, and a screen or a
+  conflict missed there comes back as a rebuilt feature.
 - security feature mode → `model: opus`, like the reviewer's. The once-per-feature
   cumulative pass is where cross-cutting integration bugs and missed vulns hide;
   security's per-PR pass stays sonnet.

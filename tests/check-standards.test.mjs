@@ -137,3 +137,8 @@ test('CI says what it could not check, and fails instead of skipping without mai
   assert.equal(run('true'), 2);
   assert.equal(run(''), 0);
 });
+
+test("the User's finished screens are material, not code to check", () => {
+  expectClean(check(base, { 'design/routine.js': 'const session = 1 // TODO later\n' }));
+  assert.equal(check(base, { 'src/lib/routine.js': 'const session = 1 // TODO later\n' }).status, 1);
+});

@@ -43,6 +43,8 @@ for (const [name, installer] of Object.entries(INSTALLERS)) {
     assert.deepEqual(settingsOf(dir).hooks, HOOKS);
     assert.deepEqual(readdirSync(path.join(dir, '.claude/hooks')).sort(), ['check-stop.mjs', 'guard-git.mjs']);
     assert.ok(existsSync(path.join(dir, '.claude/skills/project-setup/SKILL.md')));
+    assert.ok(existsSync(path.join(dir, '.claude/skills/design-system/serve-screens.mjs')));
+    assert.match(readFileSync(path.join(dir, 'team/design.md'), 'utf8'), /^## Screens\n[\s\S]*?^Source: none$/m);
     for (const hook of ['check-stop.mjs', 'guard-git.mjs']) {
       const run = spawnSync(process.execPath, [path.join(dir, '.claude/hooks', hook)], { input: '{}', encoding: 'utf8' });
       assert.equal(run.status, 0);
