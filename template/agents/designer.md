@@ -34,7 +34,8 @@ Follow the skill's Drawn screens. This is the one time anyone reads the whole de
 4. Resumed with the User's answers → fill Scope. Every row is `In`, `In, changed: …`,
    `In, without: …` or `Out: <why>`. An answer that touches a part of several screens (a
    menu item, an alert) goes on each of those rows.
-5. After a new export, read only what `git diff` shows changed in it. Keep every ID, add
+5. After a new export, read only what changed in it:
+   `git diff "$(git log -1 --format=%H -- "<folder>")~1" -- "<folder>"`. Keep every ID, add
    rows for new screens, mark removed ones `Out: removed`, and return the IDs that changed.
 
 ## Procedure — system mode

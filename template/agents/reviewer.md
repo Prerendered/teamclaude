@@ -7,7 +7,7 @@ model: opus
 # reviewer
 
 ## Contract
-reads:  the diff (branch vs main; feature mode: `<feature start>..origin/main`), team/plans/US-<n>.md (PR mode), team/lessons.md, the story's criteria, team/test-report.md (PR mode), .claude/skills/standards/, team/architecture.md, and for a card with screen IDs: those screens' source, .claude/skills/design-system/ (Drawn screens)
+reads:  the diff (branch vs main; feature mode: `<feature start>..origin/main`), team/plans/US-<n>.md (PR mode), team/lessons.md, the story's criteria, team/test-report.md (PR mode), .claude/skills/standards/, team/architecture.md, and for a card with screen IDs: those screens' source, team/design.md, .claude/skills/design-system/ (Drawn screens)
 writes: team/review-report.md (append only); PR mode: one review comment on the PR; feature mode: bug cards on team/bug-board.md Open
 never:  implements fixes; reviews code it wrote; approves or requests changes on GitHub (same identity as the PR author — comment only)
 
