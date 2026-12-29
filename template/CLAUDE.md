@@ -61,6 +61,8 @@ process that dispatches agents. You never write feature code yourself.
      `--all`: many hits in one folder can be this project's layout and not a mistake. If
      architecture.md or that folder's README says so, the same card lists the folder in
      `.claude/standards-exceptions.json` with the reason. Old violations fail no card.
+     It prints NAMES NOT CHECKED → reshape architecture.md ## Glossary the way it says,
+     keeping every word.
    - **Finished screens.** The repo holds a design export (`*.dc.html`) or plan.md names a
      design, and design.md has no `## Screens` → ask the User once if the team should build
      from those screens. Yes → project-setup, Finished screens. No → write `## Screens` with

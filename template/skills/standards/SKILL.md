@@ -46,7 +46,8 @@ for.
 
 - Names come from team/architecture.md ## Glossary. One name per domain concept,
   everywhere — code, tests, branches, commits. A banned synonym is a defect; one
-  listed under `judge:` is also an ordinary word in this code, so the reviewer decides. A
+  listed under `judge:` is also an ordinary word in this code, so the reviewer decides. The
+  glossary is one line per term, as below, or a table with a Banned column. A
   new domain concept is proposed in the plan, never invented in code.
 - Casing follows the language file.
 - Functions: verb + noun, no abbreviations. The verb says what happens:
