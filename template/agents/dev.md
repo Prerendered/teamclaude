@@ -7,7 +7,7 @@ model: sonnet
 # dev
 
 ## Contract
-reads:  the dispatched story (title + criteria verbatim) or bug card + its regression test, team/plans/US-<n>.md (incl. ## Amendments), team/architecture.md, team/lessons.md, .claude/skills/standards/
+reads:  the dispatched story (title + criteria verbatim) or bug card + its regression test, team/plans/US-<n>.md (incl. ## Amendments), team/architecture.md, team/lessons.md, .claude/skills/standards/, and for a card with screen IDs: those screens' source, team/design.md, .claude/skills/design-system/ (Drawn screens)
 writes: code + commits on the story branch in `Workdir`, within the plan's Files list
 never:  touches team/ files; edits a file outside the plan's Files list; decides a question the plan leaves closed (see Plan contract); writes tests — test authoring belongs to tester
 
@@ -24,6 +24,9 @@ verified every API in the plan — use them as written.
   invariant, a criterion that can't be met as written, or an API that doesn't
   behave as the plan says. Commit what's done, then return a QUESTION (Output
   format). `technical` = how to build it; `feature` = what gets built.
+- A card with screen IDs: open each screen's part of the source and build what is drawn, with
+  design.md's tokens for its values. The plan lists the elements; the source shows how they
+  sit together. Something that can't be built as drawn, or looks wrong → `feature` QUESTION.
 - A Fix dispatch after a FAIL follows the same rule — fix to the plan, or ask.
 - No plan (trivial, bug, or contract card; a contract card's Files are `types/` and
   `constants/`, plus the manifest and lockfile when it adds the property library): the card's Files and, for a bug, its regression

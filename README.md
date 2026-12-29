@@ -39,7 +39,9 @@ The **stack is chosen at the Tech gate** (the architect researches options, you 
 `CLAUDE.md` (with the backups above), adds the team's hooks to `.claude/settings.json`,
 and seeds any new `team/` stubs. Everything else in `settings.json`, your own
 agents/skills/hooks, and existing `team/` artifacts stay untouched. The bash installer's
-equivalent is `--update`. Coming from before v4.0, the next session adds a `## Tests` block
+equivalent is `--update`. Coming from
+before v5.0 with [finished screens](#finished-screens-claude-design) in the repo, the next
+session asks whether to build from them. Coming from before v4.0, the next session adds a `## Tests` block
 to `team/architecture.md`; check that your CI runs the whole test suite, because agents
 no longer do.
 
@@ -73,6 +75,7 @@ installed version into `team/state.md`.
 ```
 ENTRY
   greenfield ─► INTAKE (main thread Q&A) ──────────────► writes plan.md
+       finished screens? ─► designer lists them and their conflicts ─► you settle them
   brownfield ─► ONBOARDING ─► scout ─► architecture.md + map.md
                             └─► change plan ──────────► writes plan.md
    │
@@ -106,7 +109,8 @@ DELIVERY LOOP — one feature at a time (open critical/high bug first)
    ▼  every story of the feature merged
 FEATURE ACCEPTANCE
    ├► reviewer + security ─ feature mode (opus) on the cumulative diff
-   ├► verifier ──────────── runs the real app, drives it via MCP, reads logs/console/network
+   ├► verifier ──────────── runs the real app, drives it via MCP, reads logs/console/network,
+   │                        puts each drawn screen beside the built one
    ├► User tests the feature ─► findings → bug-board ─► Accepted
    └► scribe ─ docs PR
    │
@@ -206,28 +210,60 @@ auto-merge; the team detects that and runs in manual merge mode, where the Overs
 waits for green CI and an up-to-date branch before it squash-merges.
 
 The Overseer's rules are in `CLAUDE.md`. The parts a project needs once (Intake,
-Onboarding, Setup) are in the `project-setup` skill, word for word as they were, and
+Onboarding, Finished screens, Setup) are in the `project-setup` skill, and
 `CLAUDE.md` says when to read them.
 
 After Gate 1 and the Tech gate the team runs autonomously. It comes back to you to test each finished
 feature, for feature questions (behavior, criteria, scope), for review loops past 2, for a
 security review that returns no verdict, and for destructive actions.
 
+## Finished screens (Claude Design)
+
+When you have already designed the screens, the team builds those screens, and not its own
+reading of a brief. Nothing changes for a project without them.
+
+1. On claude.ai, open the design and choose **Share → Export → .zip** (it can be under More
+   formats). The standalone Claude Design site closed on 14 December 2026: a project that
+   wasn't moved into Claude has **Download project** on the Artifacts page instead.
+2. Extract it into `design/` in your project. On Windows: right-click the .zip, **Extract All**.
+3. Tell Claude Code that the screens are there. In a new project, intake asks.
+
+The designer then lists every screen in `team/design.md` and compares it with the plan. You get
+one round of questions: where a drawing and a decision disagree, and which screens the plan
+doesn't cover. After that each card names its screens (`[S3]`), and:
+
+| Step | Who | With the drawing |
+|---|---|---|
+| Colors, type, spacing, parts | designer | takes them from the drawing |
+| Story | seer | names the screens; every screen in scope has a story |
+| Plan | planner | lists each element, its words and states |
+| Build | dev | opens the drawn screen, not a summary of it |
+| Review | reviewer | checks the code against the list and the drawing |
+| Before your test | verifier | puts the drawn and built screens side by side |
+
+Where a drawing disagrees with one of your decisions or an acceptance criterion, you are asked,
+and no agent departs from a drawing by itself. A written brief never overrides a drawing. A
+screen you didn't draw follows the nearest drawn one, and is listed for you at the feature test.
+
+Changed the design? Export it again over the same folder and say so: only the screens that
+changed are compared and planned again. The folder is committed, so in a public repo the
+design is public too.
+
 ## Agent roster
 
 | Agent | reads | writes | never |
 |---|---|---|---|
-| `seer` | plan.md, architecture.md (glossary), board.md (append mode), board-conventions | board.md (features + stories) | writes code; plans implementation |
-| `planner` | story, architecture.md, map.md, lessons.md, design.md, the code, scout brief, e2e-verification, standards | plans/US-<n>.md (plan + Amendments) | writes code; changes criteria or scope; answers feature questions |
+| `seer` | plan.md, architecture.md (glossary), design.md (screens), board.md (append mode), board-conventions | board.md (features + stories) | writes code; plans implementation |
+| `planner` | story, architecture.md, map.md, lessons.md, design.md, drawn screens, the code, scout brief, e2e-verification, standards | plans/US-<n>.md (plan + Amendments) | writes code; changes criteria or scope; answers feature questions |
 | `architect` | plan.md (constraints, invariants), state.md, repertoire entries, web research, stack skill, reference-library, tech-options.md + e2e-verification (design) | tech-options.md (research), architecture.md + scaffold incl. `.mcp.json` and `scripts/bootstrap-worktree.sh` (design) | implements features; lists tech that breaks the plan; picks the stack for the User |
 | `scout` | existing codebase, codebase-survey, standards | architecture.md, map.md, recon briefs | writes code; invents structure the code lacks |
-| `dev` | one story or bug card, its plan, architecture.md, lessons.md, standards | code + commits on the story branch | touches team/; edits files outside the plan; decides what the plan leaves closed; writes tests |
+| `dev` | one story or bug card, its plan, drawn screens + design.md, architecture.md, lessons.md, standards | code + commits on the story branch | touches team/; edits files outside the plan; decides what the plan leaves closed; writes tests |
 | `refactor` | refactor card, target code, architecture.md, map.md, lessons.md, refactor-catalog, standards | refactored code on a branch | changes behavior; adds features; edits tests; refactors untested code |
-| `reviewer` | diff, plan, lessons.md, criteria, test-report.md, standards, architecture.md | review-report.md, PR review comment, bug cards (feature mode) | implements fixes; approves its own PR on GitHub |
+| `reviewer` | diff, plan, drawn screens, lessons.md, criteria, test-report.md, standards, architecture.md | review-report.md, PR review comment, bug cards (feature mode) | implements fixes; approves its own PR on GitHub |
 | `security` | PR diff / feature diff, security-standards, architecture.md | security-report.md, PR review comment | implements fixes; passes without a dep check |
-| `designer` | plan.md, architecture.md, design-system, existing UI | design.md, token config | writes business logic; ships a token without rationale |
+| `designer` | plan.md, drawn screens, architecture.md, board.md (index mode), design-system, existing UI | design.md, token config | redesigns a drawn screen; settles a conflict with the plan; writes business logic; ships a token without rationale |
 | `tester` | story criteria, bug card, or coverage gap, plan test list, lessons.md, code, standards, board-conventions, e2e-verification | tests/ + commits on the story branch, test-report.md, bug-board.md cards | fixes code; deletes failing tests (a flaky one only with no cause found and a written reason); writes to board.md |
-| `verifier` | feature criteria, tests/flows/, architecture.md ## Verification, e2e-verification, `.mcp.json` servers, design.md + design-system (UI) | verify-report.md, bug-board.md cards | fixes code; passes a leg nothing exercised |
+| `verifier` | feature criteria, tests/flows/, architecture.md ## Verification, e2e-verification, `.mcp.json` servers, design.md + design-system + drawn screens (UI) | verify-report.md, bug-board.md cards | fixes code; passes a leg nothing exercised |
 | `scribe` | merged code, architecture.md, board.md, plan.md | README.md, docs/ on a docs PR | changes code; documents unbuilt features; links into team/ |
 | `cicd` | plan.md, architecture.md (stack), gh-workflows skill | .github/, branch protection, merge settings | touches application code |
 | `archivist` | team/ artifacts, state.md, log.jsonl, lessons.md, repertoire skill | entry + ToC pushed to the repertoire repo | pushes to the project repo; includes secrets in an entry |

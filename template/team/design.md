@@ -2,6 +2,10 @@
 
 > Written by designer in setup. Dev builds against this; tokens live in the theme config.
 
+## Screens
+<!-- finished screens to follow (design-system skill, Drawn screens); written by designer, index mode -->
+Source: none
+
 ## Tokens
 | Role | Light | Dark |
 |---|---|---|

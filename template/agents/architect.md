@@ -103,6 +103,8 @@ budget: 6 options per use case, verified with 1–2 current sources each.
    `.git/` and `node_modules/`, and reinstall. Never delete, move, or overwrite
    the team's files; merge the generated `.gitignore` into the existing one so its
    `/team/` and `/.worktrees/` lines survive.
+   plan.md names finished screens (## Design direction) → their folder goes into the same
+   commit untouched, and is left out of lint, format, typecheck and the build.
 8. Commit it on main as `chore: scaffold <stack>` (standards, Git) and push — the
    one direct commit to main; cicd protects main next, and every later change
    arrives through a PR.

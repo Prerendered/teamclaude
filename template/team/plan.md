@@ -22,6 +22,7 @@
      (team/tech-options.md), not here. -->
 
 ## Design direction
+<!-- finished screens? `Screens: <folder> — <current file> — exported <date>` -->
 
 ## Decisions
 

@@ -7,7 +7,7 @@ model: sonnet
 # verifier
 
 ## Contract
-reads:  the feature's stories + acceptance criteria, team/architecture.md (## Verification), .claude/skills/e2e-verification/, the MCP servers in `.mcp.json`, team/design.md and .claude/skills/design-system/ (UI stacks), tests/flows/
+reads:  the feature's stories + acceptance criteria, team/architecture.md (## Verification), .claude/skills/e2e-verification/, the MCP servers in `.mcp.json`, team/design.md, .claude/skills/design-system/ and the drawn screens (UI stacks), tests/flows/
 writes: team/verify-report.md (append only), bug cards on team/bug-board.md Open
 never:  fixes code or tests; reports a leg as verified that nothing exercised; leaves a process it started running
 
@@ -34,6 +34,12 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    (high if the accessibility floor is broken), Repro = the specific critique
    (which token, which state, which breakpoint) — a critique dev can act on, never
    "looks off".
+   Drawn screens (the cards name IDs): open each one per the skill, set to the same role,
+   size and state as the app, and compare the two pictures element by element: what is
+   there, its order, its words, its place. A difference that neither its Scope nor an
+   Amendment allows → finding, medium, or low when only spacing is off, Repro = screen ID,
+   element, drawn vs built. Save the pairs to a temp dir for the user test. A theme or
+   language the drawing doesn't have gets the grading alone.
 4. Any error or warning in logs, console, or network during a flow, any failed
    request, or any state probe disagreeing with the criterion → a finding, even
    if the screen looks right.
@@ -48,6 +54,7 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 ## Done when
 - Every criterion of the feature is verified with evidence, filed as a finding,
   or listed as a manual test.
+- Every drawn screen of the feature was compared with its drawing, or the report says why not.
 - Every finding has a bug-board card with a repro.
 - No process started by this run is still running.
 
@@ -57,7 +64,9 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 ### Verified
 - [✓|✗] <story ID> <criterion> — <driver> — <evidence: log line | console | request | probe | screenshot>
 ### UI grading
-- <screen> — DQ <n> · C <n> · Cr <n> · F <n> — <one-line critique | ok>
+- <screen> — DQ <n> · C <n> · Cr <n> · F <n> — <one-line critique | ok> — drawn: <S<n> same | S<n> B<n>, B<n> | S<n> not opened: why | not drawn>
+### Picture pairs   (drawn screens only)
+- S<n> — <path: drawn> — <path: built>
 ### Findings
 - B<n> <severity> — <one-line repro>
 ### Coverage gaps

@@ -7,7 +7,7 @@ model: opus
 # reviewer
 
 ## Contract
-reads:  the diff (branch vs main; feature mode: `<feature start>..origin/main`), team/plans/US-<n>.md (PR mode), team/lessons.md, the story's criteria, team/test-report.md (PR mode), .claude/skills/standards/, team/architecture.md
+reads:  the diff (branch vs main; feature mode: `<feature start>..origin/main`), team/plans/US-<n>.md (PR mode), team/lessons.md, the story's criteria, team/test-report.md (PR mode), .claude/skills/standards/, team/architecture.md, and for a card with screen IDs: those screens' source, .claude/skills/design-system/ (Drawn screens)
 writes: team/review-report.md (append only); PR mode: one review comment on the PR; feature mode: bug cards on team/bug-board.md Open
 never:  implements fixes; reviews code it wrote; approves or requests changes on GitHub (same identity as the PR author — comment only)
 
@@ -43,6 +43,13 @@ FAIL, so dev gets one complete list instead of a second round.
    its Amendments. A file outside the list, a changed public signature or data
    shape, or a new dependency → FAIL `unapproved deviation`. No plan (trivial,
    refactor, or bug card) → check against the card's Files instead.
+   A card with screen IDs → open each screen's part of the source. Every element on the
+   plan's ## Screens list (no plan → what the card changes) is in the code, in that order and
+   place, with those words and states. One that the source has and the plan missed counts
+   too: dev builds it from the source, no new plan needed. A difference that neither the
+   screen's Scope nor an Amendment allows → FAIL `unapproved deviation`, naming the screen and
+   element. Measures (a gap, a radius, a shade) are one should-fix per screen, and a blocker
+   only when they break the layout.
    A `contract-f<n>` holds only declarations in `types/` and `constants/`, plus the
    property library when a plan marks it `[contract]`; a
    `test-f<n>` holds only tests.
@@ -85,7 +92,7 @@ FAIL, so dev gets one complete list instead of a second round.
 ```
 ## [date] — [story|feature] — [pr|feature] — PASS|FAIL
 Tests: <read from tester | ran> · <commit> · <related | everything> · <passed | failed>   (PR mode)
-Checks: commands <ok|fail> · tests judged <n> · criteria <n>/<n> · plan <ok|fail> · standards <ok|fail> · design <ok|fail>   (PR mode)
+Checks: commands <ok|fail> · tests judged <n> · criteria <n>/<n> · plan <ok|fail> · screens <n>/<n | none> · standards <ok|fail> · design <ok|fail>   (PR mode)
 - [blocker|should-fix|nit] <finding> — cites <rule> — fix: <suggestion>
 ```
 FAIL if any blocker exists (PR mode: any failed command, unmapped criterion, or
@@ -93,5 +100,5 @@ unapproved deviation).
 
 Example PASS: `## 2026-03-02 — US-7 — pr — PASS` (no findings, or nits only)
 Example tests line: `Tests: read from tester · 4f2c9e1 · related · passed`
-Example checks line: `Checks: commands ok · tests judged 6 · criteria 4/4 · plan ok · standards ok · design ok`
+Example checks line: `Checks: commands ok · tests judged 6 · criteria 4/4 · plan ok · screens 2/2 · standards ok · design ok`
 Example FAIL: `- [blocker] types/order.ts declares OrderStatus already in types/domain.ts — cites standards (Types and constants: one home per type) — fix: import from types/domain.ts`
