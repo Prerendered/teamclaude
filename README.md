@@ -6,7 +6,7 @@ A versioned repo of Claude Code agents, skills, and artifact templates that inst
 
 Ask Claude Code to follow these steps. They work for a new project or one already underway, and for a private repo, as long as `gh` is signed in.
 
-1. Clone to a temp folder outside the project, at a release tag (`--dry-run` needs `v3.0` or later):
+1. Clone to a temp folder outside the project, at a release tag (`--dry-run` needs `v4.0` or later):
    ```bash
    gh repo clone Prerendered/teamclaude <temp> -- --depth 1 --branch <tag>
    ```
@@ -46,7 +46,7 @@ no longer do.
 **Other ways to install**
 
 ```bash
-# bunx (npx works identically); pin a release with a ref, e.g. github:Prerendered/teamclaude#v2.0
+# bunx (npx works identically); pin a release with a ref, e.g. github:Prerendered/teamclaude#v4.0
 bunx github:Prerendered/teamclaude init
 
 # curl one-liner — public repos only
@@ -126,9 +126,9 @@ tester writes a failing regression test, dev makes it pass.
 
 **Which tests run when.** The full suite runs once per PR, in the merge check. Before
 that, the tester runs every test related to the change, old ones included, and records the
-result against that exact code (`run-tests.mjs` in the standards skill). The reviewer reads that result, judges the tests themselves, and
-reruns only if the code changed since. The dev runs typecheck and the few tests on the
-files it touched. A change to shared code (database, contracts, common components, config)
+result against that exact code (`run-tests.mjs` in the standards skill). The reviewer
+reads that result, judges the tests themselves, and reruns only if the code changed since.
+The dev runs typecheck and the few tests on the files it touched. A change to shared code (database, contracts, common components, config)
 runs everything, and so does any change the team can't relate to tests. The commands and
 the links that imports don't show live in `team/architecture.md` `## Tests`.
 
