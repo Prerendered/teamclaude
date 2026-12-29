@@ -142,3 +142,29 @@ test("the User's finished screens are material, not code to check", () => {
   expectClean(check(base, { 'design/routine.js': 'const session = 1 // TODO later\n' }));
   assert.equal(check(base, { 'src/lib/routine.js': 'const session = 1 // TODO later\n' }).status, 1);
 });
+
+test('reads banned names from a glossary table, and says so when it can read none', () => {
+  const table = (...rows) => ({ glossary: `## Glossary\n\nOne name per concept: a routine is never a cleanup.\n\n${rows.join('\n')}\n\n## Invariants\n` });
+  const one = (glossary, code) => check(base, { [file]: `// Explains itself.\n${code}\n` }, glossary);
+  const glossary = table(
+    '| Term | Meaning | Banned |', '|---|:---|---|',
+    '| **Workout** | A planned set, or a \\| sign | routine, `training plan` |',
+    '| Sign-in code | Signs a person in | OTP, passcode, token (library names, cookies excepted), pin (only in tests) |',
+    '| Sign-in code sweep | Removes old ones | cleanup · purge<br>sweep · judge: drill |',
+    '| Volume | Reps times weight | none |', '| Club | A gym | — |',
+  );
+  expectOne(one(glossary, 'const routine = 1'), 'names', `${file}:2`);
+  expectOne(one(glossary, 'const lastTrainingPlan = 1'), 'names', `${file}:2`);
+  expectOne(one(glossary, 'const purge = () => 1'), 'names', `${file}:2`);
+  const clean = one(glossary, 'const pin = 1\nconst token = 2\nconst signInCodeSweep = 3\nconst drill = 4\nconst club = 5');
+  expectClean(clean);
+  assert.match(clean.text, /6 banned names checked/);
+  assert.match(clean.text, /left to the reviewer[^\n]*: token, pin, sweep\n?/);
+  assert.doesNotMatch(clean.text, /NOT CHECKED/);
+
+  const unreadable = one(table('| Term | Meaning | Never say |', '|---|---|---|', '| Workout | A planned set | routine |'), 'const routine = 1');
+  expectClean(unreadable);
+  assert.match(unreadable.text, /NAMES NOT CHECKED: the glossary/);
+  assert.doesNotMatch(one({ glossary: '## Glossary\n<!-- one name per concept: banned: x -->\n' }, 'const routine = 1').text, /NOT CHECKED/, 'nothing written yet');
+  assert.doesNotMatch(one({ glossary: '## Glossary\nWorkout — a planned set · banned: none\n' }, 'const routine = 1').text, /NOT CHECKED/);
+});

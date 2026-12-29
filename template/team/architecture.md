@@ -9,7 +9,9 @@
 ## Glossary
 <!-- one name per domain concept, used everywhere (code, tests, stories, commits):
      <Term> — <meaning> · banned: <synonyms agents must not use>
-             · judge: <banned too, but also an ordinary word in this code> -->
+             · judge: <banned too, but also an ordinary word in this code>
+     A table works too, with a column named Banned ("none" where a term has none, and
+     `judge: <words>` last in the cell). -->
 
 ## Invariants
 <!-- carried from plan.md: rules that must ALWAYS hold. The Overseer checks every

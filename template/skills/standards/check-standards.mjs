@@ -76,26 +76,50 @@ const separate = (text, ext) => {
 
 const words = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
+const plain = (text) => text.replace(/[*_`|]|^\s*-\s*/g, '').trim();
+const bannedIn = (text) => text.match(/\bbanned:?[*_]*:?\s*([^·|]+)/i)?.[1];
+
+/** The glossary's terms with their banned words, from lines (`Term — meaning · banned: a, b`) or a table with a Banned column. */
+const readEntries = (lines) => {
+  const entries = [];
+  let columns = null;
+  for (const line of lines) {
+    const cells = /^\s*\|/.test(line) ? line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((cell) => cell.trim()) : null;
+    if (!cells) {
+      columns = null;
+      if (line.trim()) entries.push({ term: plain(line.split(/\s[—–-]\s|:/)[0]), list: bannedIn(line) });
+    } else if (!columns) {
+      columns = { term: Math.max(0, cells.findIndex((cell) => /^\W*(?:term|name|word)\b/i.test(cell))), banned: cells.findIndex((cell) => /\bbanned\b/i.test(cell)) };
+    } else if (!cells.every((cell) => /^:?-+:?$/.test(cell))) {
+      const cell = cells[columns.banned];
+      // A list written inside another column still counts.
+      entries.push({ term: plain(cells[columns.term] ?? ''), list: cell === undefined ? bannedIn(line) : cell.split(/\bjudge\b/i)[0].replace(/^\W*banned:?/i, '').replace(/^[\s·—–-]+$/, 'none') });
+    }
+  }
+  return entries;
+};
+
 // team/ stays on the User's machine and only in the main checkout, never in a worktree or CI.
 const readGlossary = (top) => {
   const main = path.dirname(path.resolve(top, git('rev-parse', '--git-common-dir').trim()));
   const file = [top, main].map((dir) => path.join(dir, 'team', 'architecture.md')).find(existsSync);
   if (!file) return null;
   const section = readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '').split(/^## /m).find((part) => /^Glossary\b/.test(part)) ?? '';
-  const lines = section.split(/\r?\n/).slice(1);
-  const termOf = (line) => line.split(/\s[—–-]\s|:/)[0].replace(/[*_`|]|^\s*-\s*/g, '').trim();
-  const terms = new Set(lines.filter((line) => line.trim()).map((line) => words(termOf(line)).join(' ')));
+  const entries = readEntries(section.split(/\r?\n/).slice(1));
+  // A longer one is a sentence about the glossary, not a term.
+  const terms = entries.map(({ term }) => words(term)).filter((name) => name.length <= 5).map((name) => ` ${name.join(' ')} `);
   const banned = [], left = new Set();
-  for (const line of lines) {
-    const list = line.match(/\bbanned:?[*_]*:?\s*([^·|]+)/i)?.[1];
-    for (const item of list?.split(/[,;/]|\bor\b/) ?? []) {
+  for (const { term, list } of entries) {
+    for (const item of list?.split(/<br\s*\/?>|(?:[,;/·]|\bor\b)(?![^(]*\))/i) ?? []) {
       const word = words(item.replace(/\(.*?\)|[*_`"']/g, '')).join(' ');
       if (!word || word === 'none') continue;
-      if (EVERYDAY.has(word) || terms.has(word)) left.add(word);
-      else banned.push({ word, term: termOf(line) });
+      // An exception in brackets, or a word another term is made of, takes judgment.
+      const isAmbiguous = /\([^)]*\b(?:except|unless|only|outside|allowed)/i.test(item) || terms.some((name) => name.includes(` ${word} `));
+      if (EVERYDAY.has(word) || isAmbiguous) left.add(word);
+      else banned.push({ word, term });
     }
   }
-  return { banned, left: [...left] };
+  return { banned, left: [...left], hasTerms: entries.length > 0, isListed: entries.some(({ list }) => list) };
 };
 
 const findBanned = (name, glossary) => {
@@ -271,6 +295,9 @@ const main = () => {
   for (const { file, line, rule, message } of violations) console.log(`${file}${line ? `:${line}` : ''}  [${rule}] ${message}`);
   const names = !glossary ? 'names not checked: no team/architecture.md here' : `${glossary.banned.length} banned names checked`;
   console.log(`standards: ${violations.length ? `${violations.length} to fix` : 'ok'} · ${count} files · ${names}`);
+  if (glossary?.hasTerms && !glossary.isListed) {
+    console.log('NAMES NOT CHECKED: the glossary in team/architecture.md has terms, but no banned words this script can read. Write "· banned: a, b" on a term\'s line, or give its table a column named Banned ("none" where a term has none).');
+  }
   if (glossary?.left.length) console.log(`left to the reviewer, too common to match by name: ${glossary.left.join(', ')}`);
   process.exitCode = violations.length && !all ? 1 : 0;
 };
