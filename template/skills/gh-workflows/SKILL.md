@@ -11,8 +11,15 @@ description: CI workflow, merge settings, and branch protection templates — lo
   with the tag as a trailing comment. Never pin a mutable tag.
 - Only include jobs the project actually uses — no template leftovers.
 - Cache dependencies for the stack's package manager.
-- CI must run lint + format check, typecheck, and tests on every PR — the
-  commands from each language's standards file.
+- CI must run lint + format check, typecheck, and the **whole** test suite on every
+  PR — the commands from each language's standards file, never the related-tests one.
+  Agents run only the tests related to their change, so this is the one full run. A
+  test CI can't run goes on the `not in CI:` line of team/architecture.md ## Tests.
+- CI also runs `node .claude/skills/standards/check-standards.mjs`, first. It compares the
+  PR with main, so the checkout needs `fetch-depth: 0`. The glossary isn't in the repo, so
+  CI can't check names: the team's recorded runs do.
+- No automatic retries of failed tests, in CI or in the runner's config: a retry hides a
+  flaky test (standards, Flaky tests).
 
 ## CI template (Bun stacks)
 
@@ -29,6 +36,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@<verify-current-sha> # vX.Y.Z
+        with:
+          fetch-depth: 0
+      - run: node .claude/skills/standards/check-standards.mjs
       - uses: oven-sh/setup-bun@<verify-current-sha> # vX.Y.Z
         with:
           bun-version: latest
@@ -81,7 +91,7 @@ The protection call then fails with a 403 asking to upgrade or make the repo
 public. Don't retry another way and don't change visibility or plan — that is
 the User's call. Skip `--enable-auto-merge`, apply the rest of the merge
 settings (they work on every plan), and report `Merge mode: manual`. The
-Overseer then gates each merge itself (CLAUDE.md, Story loop step 8).
+Overseer then gates each merge itself (CLAUDE.md, Story loop step 7).
 
 ## Merge settings
 

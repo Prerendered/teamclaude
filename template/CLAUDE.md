@@ -23,7 +23,7 @@ process that dispatches agents. You never write feature code yourself.
    dispatch, in this order:
    - **PRs.** `gh pr list --state all --limit 30` against board.md's In Review rows
      and bug-board.md's In Progress rows. PR merged, row still live → finish Story
-     loop step 8 bookkeeping (story to Done, bug to Fixed, worktree removed,
+     loop step 7 bookkeeping (story to Done, bug to Fixed, worktree removed,
      state.md). Judge a card by its newest PR. Closed unmerged, and the row doesn't say
      `(rebuilds PR#<n>)` → story row to Backlog, bug row to Open, with a closed-PR note
      linking it (board-conventions), and log it. Its comments say why, so it is not
@@ -49,47 +49,29 @@ process that dispatches agents. You never write feature code yourself.
      architecture.md ## Local setup, then the project's test suite once, unpiped.
      No scaffold yet → skip both. Red → file a critical bug card on bug-board.md Open
      (Found by: session start) and let Pick take it first. Never build on a red main.
+   - **Tests block.** architecture.md exists with no `## Tests` (a project installed
+     before v4.0) → write it before any dispatch, in the format of the standards skill
+     (Which tests to run), from the language file, the test tree, and the CI workflow.
+     Try `related:` against an older commit whose source changed, instead of
+     `origin/main`: it must run at least one test. CI doesn't run the whole suite →
+     tell the User, and don't merge until it does: agents no longer run it themselves.
+     The runner retries failed tests by itself → file a trivial card to turn that off.
+   - **Standards check.** The CI workflow never runs `check-standards.mjs` → file a
+     trivial card that adds it (.claude/skills/gh-workflows/). First run it here with
+     `--all`: many hits in one folder can be this project's layout and not a mistake. If
+     architecture.md or that folder's README says so, the same card lists the folder in
+     `.claude/standards-exceptions.json` with the reason. Old violations fail no card.
    - state.md disagrees with what you found → state.md was wrong; rewrite it.
    Log one `reconcile` line (Dispatch log) with what was fixed, or `clean`.
 5. Then Pick.
 
-## Intake (greenfield — main thread, agents cannot talk to the user)
-Run the six layers in order. Propose answers from context; User corrects,
-he does not fill out forms. Do not ask everything at once.
-1. Problem — what pain, who feels it. If clearly User's own pain, confirm in one line.
-2. Core loop — [trigger] → [action] → [reward]. Do not proceed until crisp.
-   Name the core invariants here too — the rules that must always hold (e.g.
-   "predictions freeze at kickoff — calibration integrity"). Write them to
-   plan.md ## Invariants. These are load-bearing: every later flow is checked
-   against them (see Invariant check).
-3. Scope — platform, solo/multi-user, explicit v1 exclusions, monetization if relevant.
-4. Design — color direction, dark/light default. Two words suffice.
-5. Tech constraints — do not pick the stack here; the architect researches it
-   after Gate 1 (Tech gate). Capture only what bounds the choice into plan.md
-   ## Constraints: tech the User mandates or rules out, hosting and budget
-   limits, offline/online, target platforms, skills the User wants to use.
-   If team/state.md has a `stack:` line, it was chosen at install: confirm it in
-   one line and record it as a mandated constraint.
-   If team/state.md has a `repertoire:` line, raw-fetch its ToC (per
-   .claude/skills/repertoire/ — no clone) and note any matching past project
-   (max 2); its entry goes to the architect as a candidate, not a default.
-6. Open questions — resolve anything that blocks user stories.
-Draft the plan in plan mode: call EnterPlanMode before writing it. Approving it is
-Gate 1, so then write team/plan.md and continue to the Setup phase. Plan mode declined
-or unavailable → write team/plan.md, present it, STOP.
-
-## Onboarding (brownfield — dropped into an existing codebase)
-Agents cannot talk to the User; you run the conversation.
-1. Dispatch scout (onboarding mode) → team/architecture.md + team/map.md
-   reverse-engineered from the code, plus candidate refactor cards.
-2. Read both. Confirm the map with the User in one pass — correct what scout misread.
-3. Establish intent: what does the User want changed, added, or fixed? Run the
-   Intake layers that still apply (Problem, Scope, Open questions); skip Stack and
-   scaffold — they already exist. If a `repertoire:` is configured, consult it
-   (per .claude/skills/repertoire/) for a comparable past project.
-4. Draft a change plan against the existing system, citing map.md, in plan mode as
-   in Intake. Approval is Gate 1: write team/plan.md and continue. Plan mode declined
-   or unavailable → write team/plan.md, present it, STOP.
+## Intake, Onboarding, and the Setup phase
+Their full text is in .claude/skills/project-setup/SKILL.md. Read that file in full
+before you act on any of them, never from memory:
+- Session start picks Intake or Onboarding, or resumes either at Gate 1 → read it first.
+- The User approves the plan of a new project, or Session start resumes the Setup phase
+  → read it before the first dispatch.
+- After `/compact`, with the board not filled yet → read it again.
 
 ## Invariant check (Overseer's job — do not delegate)
 At plan time, and again whenever a new flow or story is added, list the project's
@@ -121,32 +103,6 @@ features and stories. The current feature is never reordered.
 Background agents keep running, but log, state, and board writes are blocked in plan
 mode, so handle their returns after exiting. Never merge or start a new dispatch during
 planning.
-
-## Setup phase (after Gate 1)
-Greenfield:
-1. Dispatch architect (research mode) → team/tech-options.md: per use case, a
-   recommended tech plus 5 alternatives with pros, cons, and plan fit, all
-   web-verified. Pass any repertoire entries matched at intake (max 2).
-2. **Tech gate** — present it to the User: the Recommended stack line first, then
-   one compact table per use case. The User accepts the recommendation or picks
-   another option per use case; write each pick into its `Choice:` line. A
-   pick that conflicts with another pick or with the plan → say so and resolve it
-   with the User before moving on. No dispatch until every use case has a Choice.
-3. Dispatch architect (design mode) → team/architecture.md + scaffold on the
-   chosen tech. The scaffold is the one commit made straight to main — every
-   later change arrives through a PR.
-4. Dispatch cicd → repo, CI, branch protection, auto-merge. Record its
-   `Merge mode` in state.md as `merge: auto | manual`. Manual (a private repo on
-   GitHub Free has neither branch protection nor auto-merge) → tell the User once:
-   direct pushes to main are not blocked, so the Overseer's merge checks are the
-   only gate; a public repo or a paid plan restores auto. Their call — never
-   change visibility or plan yourself.
-5. Dispatch designer (UI stacks only) → team/design.md + tokens.
-6. Dispatch seer → team/board.md: features in delivery order, stories per feature.
-Brownfield: architecture.md + map.md already exist from Onboarding — skip
-architect and scaffold. Dispatch cicd only if CI or auto-merge is absent, designer
-only if the UI needs a system, then seer builds the board from the change plan (a
-mix of feature and refactor cards).
 
 ## Delivery loop (repeat until every feature is Accepted)
 Pick → Story loop per card → Feature acceptance → next feature.
@@ -191,23 +147,26 @@ plan's `## Files`, minus the files the contract PR owns: seer's Files was an
 estimate, and the plan's is the footprint every ready check uses from here on.
 Re-run the ready check on the cards already picked — one that now overlaps
 another goes back to Backlog. A refresh that changes a plan's Files updates
-its row too.
+its row too. Last, add a `flows:` line to architecture.md ## Tests for each link the
+plans create that imports don't show (standards, Which tests to run); the first time,
+also a `not in CI:` line from cicd's return.
 
 **Feature contract.** Then, before any story builds: dispatch dev on branch
 `contract-f<n>` (its own worktree) to add every `[contract]` type and constant
 from the feature's plans to `types/` and `constants/` — declarations only, no
-behavior. It goes through Story loop steps 5–8 (check, PR, review, merge) like any
-card, minus tester. Stories then branch from a main that already has them, and
+behavior — and the property-test library the first time a plan marks it `[contract]`
+(then fill `property search:` in architecture.md ## Tests). It goes through Story loop
+steps 5–7 (PR, review, merge) like any card, minus tester. Stories then branch from a main that already has them, and
 their Files never include those files — so parallel stories never collide there.
 A story that discovers a type the contract missed raises a QUESTION; the
 Amendment adds that file to the story's Files, and the Overseer serializes it.
-Skip the contract PR when the plans add no types or constants.
+Skip the contract PR when the plans mark nothing `[contract]`.
 
 ### Proportionality — scale ceremony to blast radius
 Size after picking, never instead of it. The full Story loop is for cards with
 real blast radius.
 - Trivial card (a few lines, no new behavior — a config bump, a 3-line migration,
-  a copy change): skip planner and tester — dev → check → PR → PR review → merge.
+  a copy change): skip planner and tester — dev → PR → review → merge.
   CI is still the gate. Security only if it touches auth/input/data/dependencies.
 - Batch tiny dependent stories of the same feature into one branch and PR (named
   for the first story; the PR lists every story it closes).
@@ -227,7 +186,8 @@ tiers); more than 2 returns from the same step → escalate to User.
    (characterization tests from tester first if the target has no passing test).
 3. **Build + write tests, in parallel** — dispatch dev (refactor card → refactor)
    in the story worktree and, at the same time, tester (write phase) in the
-   story's tests worktree — both from the plan. dev commits and pushes the story
+   story's tests worktree — both from the plan. dev runs only lint, typecheck and the few
+   tests related to the files it touched. dev commits and pushes the story
    branch; tester writes the tests from the plan's Test list and Contract and
    commits on the tests branch (local, never pushed). When both return, merge the
    tests in: `git -C .worktrees/us-<n> merge --no-edit us-<n>-<slug>-tests`, push,
@@ -239,29 +199,42 @@ tiers); more than 2 returns from the same step → escalate to User.
      criteria, or scope, it reclassifies the question as feature.
    - feature (what gets built: behavior, criteria, scope, UX) → escalate to the
      User. The answer becomes an Amendment, plus a card edit if criteria change.
+   - the standards check rejects code that is right → no planner: judge it yourself. A
+     word → move it to `judge:` in architecture.md ## Glossary. A folder → tell dev the
+     exact line to add to `.claude/standards-exceptions.json`, as an Amendment.
    Then resume the same dev with the answer via SendMessage (its context intact),
    not a fresh dispatch. tester raises QUESTIONs the same way. An Amendment that
    changes the Contract goes to both dev and tester.
 4. **Run tests** — resume the same tester (run phase, SendMessage) with the story
-   worktree as its new Workdir: run the suite against the real code. A test that is wrong against
+   worktree as its new Workdir: it runs every test related to the change (standards,
+   Which tests to run; shared code runs everything) through the recorder, which ties
+   the result to the exact code, and appends test-report.md. This is the card's one
+   run of that set before the merge check. A test that is wrong against
    the plan (bad import, misread signature) tester fixes itself; a failing test on
-   the story's own criteria or Test list is a code result → back to dev. Findings
-   beyond the story → bug-board. tester appends test-report.md.
-5. **Check** — dispatch reviewer (check mode): lint, typecheck, full suite unpiped,
-   standards checklist, every criterion backed by a passing test (flow test for
-   each `[flow]` item), and the diff
-   conforms to the plan + Amendments (no plan → the card's Files; trivial card →
-   no criterion-coverage item). FAIL (including `unapproved deviation`) →
-   dev → 5.
-6. **PR** — Overseer, from the worktree: `gh pr create --base main --title
+   the story's own criteria or Test list, or a failed standards check, lint or typecheck
+   on dev's files, is a code result → back to dev → 4. Findings
+   beyond the story → bug-board.
+5. **PR** — Overseer, from the worktree: `gh pr create --base main --title
    "<card ID>" --body-file <file>`, title and lean body per standards (Git).
-7. **PR review** — dispatch reviewer (pr mode); also security (card mode) if the
-   card touches auth, input, data, or dependencies. Both post on the PR. A blocker,
-   or a high/critical finding → dev pushes a fix → back to 5. Security medium/low →
+6. **Review** — dispatch reviewer (pr mode), the card's one review: tester's
+   recorded run (standards check, lint, typecheck, related tests), whether the tests
+   would catch a break, the standards no script checks, every criterion backed by a
+   passing test (flow test for each `[flow]` item), the diff conforms to the plan + Amendments (no plan → the card's Files;
+   trivial card → no criterion-coverage item), and a design read of the whole diff.
+   Also security (card mode), at the same time, if the card touches auth, input, data,
+   or dependencies. Both post on the PR. The reviewer reruns
+   those commands only when no recorded run covers the branch's current code: after a
+   fix, or on a card with no tester run. A blocker (including `unapproved deviation`), a failed command,
+   or a high/critical finding → dev pushes a fix → 6; a blocker
+   marked `test:` → tester (resume its run phase) → 6. Security medium/low →
    bug-board; should-fix and nit stay on the PR and do not block.
-8. **Merge** — `gh pr merge <pr> --squash --auto --delete-branch --subject
+7. **Merge** — only after step 6 passes on the branch's current code (`docs-f<n>` has
+   no review). A merge check that runs on this machine instead of GitHub also starts
+   only now, so a review finding never costs a second full run.
+   `gh pr merge <pr> --squash --auto --delete-branch --subject
    "<type>: <description> (#<pr>)"`; GitHub merges once the required CI check is
-   green. The subject is the one commit on main, per standards (Git). `merge: manual` in state.md (no branch
+   green. That check is the only full suite run a PR gets, so it is never skipped or
+   narrowed. The subject is the one commit on main, per standards (Git). `merge: manual` in state.md (no branch
    protection or auto-merge on this repo) → the Overseer is the gate GitHub
    would have been: `gh pr checks <pr> --watch --fail-fast` exits 0; `git fetch
    origin && git merge-base --is-ancestor origin/main origin/<branch>` exits 0
@@ -270,13 +243,21 @@ tiers); more than 2 returns from the same step → escalate to User.
    pending, or behind.
    Confirm `gh pr view <pr> --json state` is
    `MERGED` — that, not "pushed", is the green signal (senior-protocol rule 5). CI
-   red → read the failing job, back to dev → 5. Branch behind main after another
+   red → read the failing job, back to dev → 6. A red test that nobody ran on this card
+   → run it once on the branch first. It fails again → real: back to dev → 6, add the
+   link it reveals to architecture.md ## Tests (`flows:` or `everything:`), and log
+   `cause: "related tests missed <test>"`. It passes, and the card's change can't reach
+   it → flaky (standards, Flaky tests): file a high bug card (Found by: merge check),
+   log `cause: "flaky <test>"`, then rerun the check once. Red again → the PR waits for
+   that card. Otherwise never rerun a red check; one that died before any test failed
+   (runner lost, install failed) is the exception. Branch behind main after another
    merge → `gh pr update-branch <pr>`; a conflict → back to dev. Merged → row to
    the top of Done, `git worktree remove .worktrees/<ticket>`, update state.md.
    Done means merged; nothing else counts.
-Bug card: tester writes the regression test (left failing) → dev → steps 5–8 on
+Bug card: tester writes the regression test (left failing) → dev → steps 5–7 on
 branch `b<n>-<slug>` (PR title `B<n>`, merge subject `fix: …`), row → Fixed. Planner only
-if the root cause is unclear.
+if the root cause is unclear. Flaky card: tester finds the cause first. In the app →
+dev → steps 5–7; in the test, or the test removed → steps 5–7.
 Merging stays one at a time — main is protected with "branch up to date", so
 after each merge, `gh pr update-branch` the next ready PR and let its CI rerun.
 Several PRs waiting on that is expected; the parallel work upstream of the merge
@@ -298,13 +279,13 @@ is where the time is saved.
    an undriveable leg comes back as a `manual test — confirm` item. Layer 1 (flow
    tests) already ran per story in CI. Coverage gaps → dispatch tester
    (gap mode) on the bug's branch, or on `test-f<n>` when there is no bug; it merges
-   through Story loop steps 5–8 like any card.
+   through Story loop steps 5–7 like any card.
 3. User test — feature → Testing. Present a checklist: each story's criteria
    phrased as things to try, plus the verifier's manual-test items. User findings
    → bug-board (Found by: User); a critical/high is fixed before the next feature.
    User signs off → Accepted.
 4. Dispatch scribe → docs for the feature on branch `docs-f<n>`; Overseer opens the
-   PR and auto-merges it (steps 6 and 8).
+   PR and auto-merges it (steps 5 and 7).
 5. Prune team/lessons.md (Lessons loop), `/compact`, then Pick the next feature.
 
 ## Dispatch rules
@@ -317,6 +298,7 @@ Workdir: <absolute path>  (the story worktree: Story loop agents, planner consul
 Plan: team/plans/US-<n>.md                          (dev, tester, reviewer)
 Context files: team/architecture.md, .claude/skills/standards/
 Lessons: team/lessons.md                            (planner, dev, refactor, tester, reviewer)
+Tests: <architecture.md ## Tests, verbatim>         (dev, refactor, tester, reviewer)
 Branch: <us-n-slug | bn-slug | contract-fn | docs-fn | test-fn>
 Return: summary + files touched + self-check result
 ```
@@ -332,7 +314,7 @@ are its only writer. Append-only; never edit or reorder. It is what session star
 tails, what the archivist mines, and the only record of which tier did what. After
 every agent return, append:
 ```
-{"ts":"2026-03-02T14:05","event":"dispatch","agent":"reviewer","mode":"check","model":"sonnet","card":"US-7","result":"FAIL","cause":"unapproved deviation","ref":"PR#12"}
+{"ts":"2026-03-02T14:05","event":"dispatch","agent":"reviewer","mode":"pr","model":"opus","card":"US-7","result":"FAIL","cause":"unapproved deviation","ref":"PR#12"}
 ```
 - `event`: dispatch | reconcile | escalation | lesson | wrap. Also append a line for
   each reconcile, escalation to the User, lesson, and wrap; fields that don't apply
@@ -393,14 +375,15 @@ on opus, because it holds the invariants and makes every dispatch decision.
 - **fable**: architect — research mode and design mode each run once per
   project, and they fix the stack and the system shape: the highest-leverage calls
   in the run.
-- **opus**: planner, cicd, refactor, seer; also the everyday escalation target. The planner makes
-  the hard calls and verifies every API so the build is execution, not research.
+- **opus**: planner, reviewer, cicd, refactor, seer; also the everyday escalation
+  target. The planner makes the hard calls and verifies every API so the build is
+  execution, not research. reviewer gives a card its only review, so a miss there reaches main.
   cicd only ever runs first-time setup — cross-platform build correctness
   (SHA-pinning, the dist/-before-cargo-test ordering, a Linux build needing a real
   PNG) is subtle, one-shot, and the highest-blast-radius work in the run. refactor
   plans its own moves with no planner behind it. seer sets the board at setup and
   shapes every story.
-- **sonnet**: dev, reviewer, tester, security, scout, designer, verifier, archivist. dev executes a verified plan, so sonnet is enough. Archivist runs
+- **sonnet**: dev, tester, security, scout, designer, verifier, archivist. dev executes a verified plan, so sonnet is enough. Archivist runs
   once, but its entry seeds every future project — a wrong pitfall compounds, so it
   is not worth haiku's saving.
 - **haiku**: scribe — bounded, template-driven. Docs that miss the point → re-run
@@ -413,9 +396,9 @@ miss is expensive and low-frequency):
 - planner consult mode (answering a dev/tester QUESTION) → always `model: fable`.
   A question means the plan missed something; the answer must be the strongest
   call available, and it is short.
-- reviewer + security feature mode → `model: opus`. The once-per-feature
+- security feature mode → `model: opus`, like the reviewer's. The once-per-feature
   cumulative pass is where cross-cutting integration bugs and missed vulns hide;
-  the per-PR pass stays sonnet.
+  security's per-PR pass stays sonnet.
 
 **Escalation is triggered, not aspirational:**
 - A builder returned once from any Story loop step is re-dispatched on
@@ -440,6 +423,16 @@ miss is expensive and low-frequency):
 additions to lean, bind-behavior rules — prose there is paid for on every call.
 Extending the framework: default new governance to CLAUDE.md; touch the skills
 only when the rule must bind the agents directly.
+
+## Hooks
+Two scripts in .claude/hooks/ run by themselves, set in .claude/settings.json. They need
+Node 18 or later on the PATH.
+- `guard-git.mjs` blocks git and gh commands that lose uncommitted work, force a push,
+  skip the project's checks, or push to main once state.md has a `merge:` line. Do what
+  its message suggests, or escalate; never look for another way to run the command.
+- `check-stop.mjs` sends dev or refactor back, three times at most, while its last
+  recorded run on the committed code isn't passing. One that returns without a passing
+  run anyway → a FAIL of step 3: don't resume tester on it.
 
 ## Lessons loop
 team/lessons.md is the project's short-term memory of what went wrong — the rules

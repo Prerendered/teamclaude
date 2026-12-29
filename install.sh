@@ -33,8 +33,9 @@ copied to $BACKUP_ROOT/<timestamp>/, and a changed CLAUDE.md also to CLAUDE.md.b
 
 Flags:
   --update            Refresh an existing install. Replaces the template's agents,
-                      skills, and CLAUDE.md; leaves .claude/settings.json,
-                      project-local agents/skills, and team/ artifacts untouched.
+                      skills, hooks, and CLAUDE.md, and adds its hooks to
+                      .claude/settings.json; leaves the rest of that file,
+                      project-local agents/skills/hooks, and team/ artifacts untouched.
                       Defaults --stack to the value in team/state.md.
   --stack <name>      Optional. The stack is normally chosen at the Tech gate; pass it only
                       to decide up front. Stacks with a scaffold skill:
@@ -168,7 +169,8 @@ PLAN_REMOVE=""
 PLAN_SEED=""
 PLAN_BACKUP=""
 PLAN_SAME=0
-for kind in agents skills; do
+for kind in agents skills hooks; do
+  [ -d "$SRC/$kind" ] || continue
   for entry in "$SRC/$kind"/*; do
     name="$(basename "$entry")"
     to=".claude/$kind/$name"
@@ -196,6 +198,26 @@ else
   PLAN_REPLACE="$PLAN_REPLACE CLAUDE.md"
   PLAN_BACKUP="$PLAN_BACKUP CLAUDE.md"
 fi
+# The team's hooks run on Node and merging JSON needs it too, so no Node means no hooks.
+SETTINGS=.claude/settings.json
+SETTINGS_PLAN=none
+merge_settings() { node "$SRC/../bin/merge-settings.mjs" "$1" "$SRC/settings.json" "$SETTINGS"; }
+if [ -f "$SRC/settings.json" ]; then
+  if command -v node >/dev/null 2>&1; then SETTINGS_PLAN="$(merge_settings check)"; else SETTINGS_PLAN=nonode; fi
+fi
+case "$SETTINGS_PLAN" in
+  add)   PLAN_ADD="$PLAN_ADD $SETTINGS" ;;
+  merge) PLAN_BACKUP="$PLAN_BACKUP $SETTINGS" ;;
+  same)  PLAN_SAME=$((PLAN_SAME + 1)) ;;
+esac
+report_settings() {
+  case "$SETTINGS_PLAN" in
+    unreadable) echo "note: $SETTINGS isn't plain JSON, so it was left alone and the team's hooks are not active." ;;
+    nonode) echo "note: Node isn't installed, so $SETTINGS was left alone and the team's hooks are not active." ;;
+    *) return 0 ;;
+  esac
+  echo "      The \"hooks\" block to add is in template/settings.json of the teamclaude repo."
+}
 for f in "$SRC"/team/*; do
   dest="team/$(basename "$f")"
   [ -e "$dest" ] || PLAN_SEED="$PLAN_SEED $dest"
@@ -206,6 +228,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   echo "teamclaude $VERSION $cmd — dry run, nothing written."
   for p in $PLAN_ADD; do printf '  %-8s%s\n' add "$p"; done
   for p in $PLAN_REPLACE; do printf '  %-8s%s\n' replace "$p"; done
+  [ "$SETTINGS_PLAN" != merge ] || printf '  %-8s%s\n' merge "$SETTINGS (the team's hooks)"
   for p in $PLAN_REMOVE; do printf '  %-8s%s\n' remove "$p"; done
   for p in $PLAN_SEED; do printf '  %-8s%s\n' seed "$p"; done
   for p in $PLAN_BACKUP; do printf '  %-8s%s\n' backup "$p"; done
@@ -215,6 +238,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   for rule in $(missing_ignore_rules); do printf '  %-8s%s\n' ignore "+$rule"; done
   echo "$PLAN_SAME template entries already match. team/state.md gets the version stamp."
   [ -z "$PLAN_BACKUP" ] || echo "Backups would go to $BACKUP_ROOT/<timestamp>/."
+  report_settings
   exit 0
 fi
 
@@ -229,7 +253,8 @@ fi
 
 # Replace each agent/skill the template ships, one by one. A blanket rm of .claude/
 # would also take settings.json and any agent or skill the project added itself.
-for kind in agents skills; do
+for kind in agents skills hooks; do
+  [ -d "$SRC/$kind" ] || continue
   mkdir -p ".claude/$kind"
   for entry in "$SRC/$kind"/*; do
     name="$(basename "$entry")"
@@ -237,6 +262,7 @@ for kind in agents skills; do
     cp -R "$entry" ".claude/$kind/$name"
   done
 done
+case "$SETTINGS_PLAN" in add|merge) merge_settings write >/dev/null ;; esac
 
 # CLAUDE.md is template-owned, but a project may have its own or have appended to
 # this one — keep a copy before replacing a changed one.
@@ -321,11 +347,11 @@ if [ -n "$MISSING" ]; then
 fi
 
 if [ "$UPDATE" -eq 1 ]; then
-  echo "teamclaude $FROM → $VERSION. Refreshed: .claude/agents, .claude/skills, CLAUDE.md."
+  echo "teamclaude $FROM → $VERSION. Refreshed: .claude/agents, .claude/skills, .claude/hooks, CLAUDE.md."
   if [ -n "$STACK" ]; then echo "stack: $STACK (from team/state.md unless overridden)."
   else echo "stack: unset — all scaffold skills kept."; fi
   [ -z "$SEEDED" ] || echo "new team/ stubs added:$SEEDED"
-  echo "Existing team/ artifacts and .claude/settings.json were not touched."
+  echo "Existing team/ artifacts were not touched."
 elif [ -z "$STACK" ]; then
   echo "teamclaude $VERSION installed. Stack: chosen at the Tech gate (all scaffold skills kept)."
 else
@@ -351,4 +377,5 @@ else
     echo "      git rm -r --cached team && git commit -m \"chore: stop tracking team/\""
   fi
 fi
+report_settings
 [ "$UPDATE" -eq 1 ] || echo "Open Claude Code and say 'new project' to start intake."

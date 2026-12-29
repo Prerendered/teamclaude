@@ -20,13 +20,33 @@ ecosystem's official style guide, with native ✗/✓ examples in the language f
 format. Agents use that one translation; never re-translate per task.
 
 Tooling first: every rule a linter, formatter, or compiler can check is enforced
-by config and CI (each language file lists them). The prose rules are the ones no
-tool can check — those are what review is for.
+by config and CI (each language file lists them). `check-standards.mjs`, beside this
+file, checks the rules below that linters don't know, on the lines and files a branch
+adds. It runs by itself at the start of every recorded run (Which tests to run) and in
+the merge check, so nobody checks these by eye:
+
+| Rule | What it catches |
+|---|---|
+| `names` | a banned glossary synonym in a declared name or a new file's name (local only: the glossary isn't in the repo) |
+| `types`, `constants` | one declared outside its home folder: TypeScript types and constants, C# enums, records and public constants, Rust constants |
+| `readme` | a new top-level folder in `src/` or `tests/`, or a new `src/features/<domain>/`, with no README.md |
+| `header` | a new file in `src/` that doesn't open with its purpose line |
+| `length` | a component file that passes 150 lines |
+| `comments` | a comment naming a card, story, bug, criterion or team/ file |
+| `tests`, `todo` | a test beside its source; a TODO with no owner |
+
+It says something right is wrong → never bend the code to please it. Return a
+`technical` QUESTION: the Overseer moves the word to `judge:` in the glossary, or adds a
+line to `.claude/standards-exceptions.json` with the path, the rules, and why.
+
+The prose rules that are left are the ones no tool can check — those are what review is
+for.
 
 ## Naming
 
 - Names come from team/architecture.md ## Glossary. One name per domain concept,
-  everywhere — code, tests, branches, commits. A banned synonym is a defect. A
+  everywhere — code, tests, branches, commits. A banned synonym is a defect; one
+  listed under `judge:` is also an ordinary word in this code, so the reviewer decides. A
   new domain concept is proposed in the plan, never invented in code.
 - Casing follows the language file.
 - Functions: verb + noun, no abbreviations. The verb says what happens:
@@ -228,8 +248,8 @@ src/constants/user.ts
 
 - File name = the glossary domain. A type or constant used across domains goes in
   the domain that owns the concept, never copied into the other.
-- The one exception: a component's own props type stays at the top of its
-  component file — it changes with the component and nothing else uses it.
+- The one exception: a component's own props type, or a hook's own result type, stays at
+  the top of its file — it changes with the component or hook and nothing else uses it.
 - A generic utility type that ships with its functions (e.g. `Result` with
   `ok`/`err`) lives with them in `lib/`.
 - No magic numbers or strings in code — a constant with a why-comment at its
@@ -279,7 +299,66 @@ tests/app/components/workout-tab/workout-tab.test.tsx
   (e2e-verification); a test that must dump output writes to the OS temp dir.
 
 Ownership: the tester agent authors all tests (unit + criteria + flow). Dev never
-writes tests — dev's obligation is to keep the existing suite green.
+writes tests — dev's obligation is to break none of the existing ones.
+
+### Which tests to run
+
+The full suite runs once per PR, in the merge check. Before that, run every test the
+change can reach: old tests included, not only the ones this branch edits. List the
+changed files (`git diff --name-only origin/main...HEAD`) and account for each one,
+using the `Tests:` block of your dispatch:
+
+| Changed file | Run |
+|---|---|
+| Source code | the `related:` command, and the file's mirror in `tests/` |
+| Anything under `features/<domain>/` | also `tests/flows/<domain>/` |
+| A path on a `flows:` line | also the test folders that line names |
+| A test | that test |
+| Shared: `lib/`, `types/`, `constants/`, common components, database schema or migrations, public contracts, test helpers (not a new one that only this card's tests use), config, lockfiles, any `everything:` path | everything (`full:`) |
+| Deleted or moved, or read at run time instead of imported (data, assets, translations) with no `flows:` line | everything |
+| Prose docs | nothing |
+
+- Unsure, or no `Tests:` block → everything.
+- A run that executed 0 tests is not a pass, whatever its exit code: most runners exit
+  0 when nothing matches. Changed source and 0 tests → everything.
+- Tests listed under `not in CI:` run on every card, because no later check runs them.
+- Run them through the recorder, from `Workdir`, so nobody has to repeat the run:
+  `node .claude/skills/standards/run-tests.mjs --by <your agent name> --scope <related|everything> --first "<lint + format check>" --first "<typecheck>" "<test command>" …`
+  The standards check goes first by itself. It and the `--first` checks take seconds, and
+  one that fails stops the run before the tests.
+  It exits with the tests' real exit code and ties the result to the exact code. No
+  Node on this machine → run the commands directly, check the script's rules (top of this
+  file) by eye, and report the result yourself.
+
+The block is team/architecture.md ## Tests:
+
+```
+related: <command that runs the tests reaching the changes since origin/main (language file)>
+full: <command for the whole suite>
+flows: <path> → <test folders>
+everything: <this project's other shared paths>
+not in CI: <tests CI can't run, and why> | none
+property search: <command for one test file with 5,000 inputs and a random seed> | none yet
+```
+
+`flows:` holds one line per link that imports don't show: an API route or event a
+screen depends on, a translation file, a feature that another feature's flow passes
+through.
+
+### Flaky tests
+
+A test that fails and then passes on the same code is flaky, and flaky is a bug.
+
+- Never run a failing test again to get a pass. The recorder reports a pass that follows
+  a failure on the same code as FLAKY, and the reviewer fails it until the cause is
+  written down. A broken environment (a missing install, a busy port) is a cause: fix it,
+  say so in your report, run again.
+- Never skip it, loosen it, raise its timeout to hide it, add a fixed sleep, or turn on
+  the runner's retries. Wait for the condition itself: the element, the response, the event.
+- Usual causes: work nobody awaited, state shared between tests, their order, the real
+  clock, unseeded random data, a fixed port, a real network call.
+- The card's change can reach the test → the card fixes it. Otherwise it gets its own bug
+  card, severity high, and tester works it (tester.md, Flaky card).
 
 ## Git
 
@@ -308,19 +387,20 @@ Author: the User's own git and gh identity. No `Co-Authored-By` trailers and no 
 Run after every code addition or edit. Fix violations inline — never report and
 leave for the user.
 
-1. **Tooling** — the language file's lint + format check, exit 0. This covers
+1. **Tooling** — the language file's lint + format check and
+   `node .claude/skills/standards/check-standards.mjs`, exit 0. These cover
    every mechanical rule; don't re-check those by eye.
 2. **Self-review** — what no tool checks:
 
 ```
-Names: glossary terms only, no banned synonyms; verb+noun functions; boolean prefixes
-Comments: why-not-what; inline = one line; longer → doc comment (3 inline max without one); none where the code says it; readable with only the repo: no reference to a card, criterion, plan, or team/ file, no memory addresses; no changelog, reviewer notes, commented-out code
-Header: one purpose line present
-Layout: new or reshaped folder has its README, updated in this PR
-Types/constants: only in types/ and constants/ domain files (props excepted); none duplicated; no magic numbers
+Names: glossary terms only, `judge:` words used right; verb+noun functions; boolean prefixes
+Comments: why-not-what; inline = one line; longer → doc comment (3 inline max without one); none where the code says it; readable with only the repo: no decision or plan it can't show, no memory addresses; no changelog, reviewer notes, commented-out code
+Header: the line says why the file exists
+Layout: a reshaped folder's README updated in this PR; a new one says what belongs there
+Types/constants: in the right domain's file; none duplicated; no magic numbers
 Design: one job per file/function; no speculative abstraction; boundary input validated
 Errors: the language file's error model; nothing swallowed silently
-Tests: existing suite passes; no tests deleted or weakened (authoring: tester)
+Tests: the tests your role runs pass; none deleted or weakened (authoring: tester)
 Security: no secrets, no sensitive data in URLs or logs
 Language file: its review-only rules
 ```
@@ -329,7 +409,7 @@ Language file: its review-only rules
 
 ```
 [ ] typecheck/build — zero errors (language file's command)
-[ ] test suite — zero failures
+[ ] related tests (Which tests to run) — zero failures, recorded on this exact code
 [ ] lint + format check — zero errors
 [ ] Post-change checklist passed
 [ ] Acceptance criteria fully met

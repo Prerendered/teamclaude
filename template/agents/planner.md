@@ -35,7 +35,10 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    not the story. A new folder lists its README.md in Files. Leave internals (private helpers, local structure) to dev.
 5. Write the test list tester builds from: one case per criterion plus the edge
    cases and failure classes this design creates. Mark each user-facing
-   criterion's case `[flow]` (e2e-verification layer 1). Game project: add to the
+   criterion's case `[flow]` (e2e-verification layer 1). Mark a rule that must hold for
+   every input `[property]`, only in the cases .claude/skills/standards/property-tests.md lists, and name
+   the function that decides it. The project has no property library yet → add it to
+   Files as `[contract]` (manifest and lockfile) with a Decisions line. Game project: add to the
    Contract the bridge probes and commands the verifier needs to reach each
    criterion (layer 3); a criterion no probe can reach is noted as a manual test.
 6. Write team/plans/US-<n>.md in the format below.
@@ -82,6 +85,7 @@ Base: <origin/main sha the plan was written against>
 - <invariant> — respected by <how> | none touched
 ## Test list
 - [flow|unit] <criterion or edge case> — <expected behavior>
+- [property] <rule that must hold for every input> — on <file>::<function>
 ## New terms
 - <Term> — <meaning> · banned: <synonyms> | none
 ## Risks

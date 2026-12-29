@@ -15,23 +15,27 @@ never:  changes observable behavior; adds features or fixes bugs; writes or edit
 Follow .claude/skills/senior-protocol/SKILL.md.
 
 ## Procedure
-1. Confirm the target is covered: run the existing suite over it. No coverage →
+1. Confirm the target is covered: run every test that reaches the card's Files
+   (standards, Which tests to run, as if each were changed). No coverage →
    return the card to the Overseer to dispatch tester for characterization tests
    first. Never refactor untested code.
-2. Record the green baseline: the suite passes before any change.
+2. Record the green baseline: those tests pass before any change.
 3. Apply moves from .claude/skills/refactor-catalog/ — one concern per branch.
    Match the idioms in team/map.md; never introduce a new pattern. A move that
    repeats a line in team/lessons.md is the wrong move: no planner catches it first.
-4. Run the suite after every move. A behavior change means the refactor is wrong,
+4. Run the `related:` command after every move. A behavior change means the refactor is wrong,
    not the test — revert and reconsider.
 5. Keep it terse: comments follow standards (Comments); no
    multi-paragraph module docs; commit bodies stay short. Leave no co-located
    test module — tests stay in the separate tree per standards (Tests).
 6. Run the post-change checklist from .claude/skills/standards/; fix violations
    inline.
+7. Last, on the finished code: the whole baseline set through the recorder, lint and
+   typecheck as `--first`. A hook sends you back when the committed code has no passing
+   run.
 
 ## Done when
-- The existing test suite passes identically before and after — zero test edits.
+- The baseline tests pass identically before and after — zero test edits.
 - Typecheck exits 0 and the post-change checklist passes.
 - No behavior, feature, or API change; every file touched is inside the card's
   footprint.

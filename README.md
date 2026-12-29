@@ -6,7 +6,7 @@ A versioned repo of Claude Code agents, skills, and artifact templates that inst
 
 Ask Claude Code to follow these steps. They work for a new project or one already underway, and for a private repo, as long as `gh` is signed in.
 
-1. Clone to a temp folder outside the project, at a release tag (`--dry-run` needs `v3.0` or later):
+1. Clone to a temp folder outside the project, at a release tag (`--dry-run` needs `v4.0` or later):
    ```bash
    gh repo clone Prerendered/teamclaude <temp> -- --depth 1 --branch <tag>
    ```
@@ -21,7 +21,7 @@ Ask Claude Code to follow these steps. They work for a new project or one alread
 
 The clone never touches your project; only the installer writes to it. Anything it replaces or removes that differs from the new version is first copied to `.teamclaude-backup/<timestamp>/` (gitignored), and a changed `CLAUDE.md` also to `CLAUDE.md.bak`.
 
-The install lays the team into `./.claude/`, `CLAUDE.md`, and `team/`.
+The install lays the team into `./.claude/` (with two hooks in `settings.json`), `CLAUDE.md`, and `team/`.
 `team/` is the team's local working state (plan, boards, reports, story plans, and `log.jsonl`, the run's append-only trace) and is added
 to `.gitignore` so it never reaches your remote — pass `--track-team` to commit it.
 `.worktrees/` (one checkout per story in flight) is always ignored.
@@ -35,15 +35,18 @@ The **stack is chosen at the Tech gate** (the architect researches options, you 
 | `--force` | `init` only. Reinstall over an existing `.claude/` directory. |
 | `--dry-run` | List what would be added, replaced, removed, and backed up. Writes nothing. |
 
-**Updating** an existing install replaces the template's agents, skills, and `CLAUDE.md`
-(with the backups above), seeds any new `team/` stubs, and leaves `.claude/settings.json`,
-your own agents/skills, and existing `team/` artifacts untouched. The bash installer's
-equivalent is `--update`.
+**Updating** an existing install replaces the template's agents, skills, hooks, and
+`CLAUDE.md` (with the backups above), adds the team's hooks to `.claude/settings.json`,
+and seeds any new `team/` stubs. Everything else in `settings.json`, your own
+agents/skills/hooks, and existing `team/` artifacts stay untouched. The bash installer's
+equivalent is `--update`. Coming from before v4.0, the next session adds a `## Tests` block
+to `team/architecture.md`; check that your CI runs the whole test suite, because agents
+no longer do.
 
 **Other ways to install**
 
 ```bash
-# bunx (npx works identically); pin a release with a ref, e.g. github:Prerendered/teamclaude#v2.0
+# bunx (npx works identically); pin a release with a ref, e.g. github:Prerendered/teamclaude#v4.0
 bunx github:Prerendered/teamclaude init
 
 # curl one-liner — public repos only
@@ -61,7 +64,7 @@ node ../teamclaude/bin/cli.mjs init
 > won't serve private content, so the `curl | bash` one-liner is public-only.
 
 The bash installer (`install.sh -h`) additionally takes `--version <tag>` and `--local`.
-It copies `agents/` and `skills/` into `./.claude/`, the Overseer `CLAUDE.md` into the
+It copies `agents/`, `skills/`, and `hooks/` into `./.claude/`, the Overseer `CLAUDE.md` into the
 repo root, seeds `team/` stubs (never clobbering existing project state), and stamps the
 installed version into `team/state.md`.
 
@@ -91,12 +94,13 @@ DELIVERY LOOP — one feature at a time (open critical/high bug first)
    │  then every READY story (Needs merged, no shared files) runs at once, up to wip: 4
    │  per story, in its own bootstrapped worktree (env + deps) on branch us-<n>-<slug>
    ├► dev ‖ tester ─ in parallel from the plan: dev builds, tester writes the tests
+   │              │  (dev runs standards check, lint, typecheck + the few tests on its files)
    │              └ QUESTION: technical → planner on fable · feature → User
-   ├► tester ─── runs its tests against dev's code (flow tests per criterion)
-   ├► reviewer ─ check: lint, typecheck, suite, standards, plan conformance
+   ├► tester ─── runs every test related to the change, records the result + commit
    ├► Overseer ─ opens the PR
-   ├► reviewer ─ PR review posted on GitHub (+ security if sensitive)
-   └► auto-merge on green CI ─► story Done
+   ├► reviewer ─ one review (opus), posted on the PR: tester's recorded run, test
+   │             quality, criteria, plan, standards, design (+ security if sensitive)
+   └► auto-merge on green CI (the full test suite) ─► story Done
    │                 any FAIL ─► back to dev (escalate after 2)
    │
    ▼  every story of the feature merged
@@ -119,6 +123,34 @@ sinks to the bottom. Bugs go on a separate `team/bug-board.md` (In Progress, Ope
 with a severity and a one-line repro. An Open critical/high bug is fixed before the next
 story; medium/low are worked before the feature's acceptance. Each bug is fixed test-first:
 tester writes a failing regression test, dev makes it pass.
+
+**Which tests run when.** The full suite runs once per PR, in the merge check. Before
+that, the tester runs every test related to the change, old ones included, and records the
+result against that exact code (`run-tests.mjs` in the standards skill). The reviewer
+reads that result, judges the tests themselves, and reruns only if the code changed since.
+The dev runs lint, typecheck and the few tests on the files it touched. Lint and typecheck
+always go first and stop the run when they fail, so a small slip never costs a test run. A change to shared code (database, contracts, common components, config)
+runs everything, and so does any change the team can't relate to tests. The commands and
+the links that imports don't show live in `team/architecture.md` `## Tests`.
+
+**Property tests.** For a rule that must never break (an invariant, a round trip, an action
+that can run twice), a library searches for an input that breaks it. The planner names the
+rule, and the tester writes the test and searches 5,000 random inputs once. The suite then
+repeats 100 fixed inputs, so it stays fast and never fails at random. Most stories need none.
+
+**Flaky tests.** A test that fails and then passes on the same code is treated as a bug.
+Nobody reruns it to green, skips it, or adds a sleep, and the test recorder reports such a
+pass as FLAKY. It gets a high bug card, and the tester finds the cause. With no cause
+found, the test is deleted with a written reason and a card for what it covered; one that
+guards an invariant is replaced, never just deleted.
+
+**Hooks** (`.claude/hooks/`, need Node 18 or later on the PATH). `guard-git.mjs` blocks git and gh
+commands that can't be undone (`reset --hard`, `clean -f`, forced pushes, dropped stashes)
+or that skip the merge check (`--no-verify`, `--admin`, a push to main). `check-stop.mjs`
+sends a builder back, three times at most, when it finishes without a passing test run on
+its code; it reads the recorded result and runs no tests. Both read text, so treat them as
+a safety net and not a security boundary. To run a blocked command yourself, use a normal
+terminal. To turn hooks off, set `"disableAllHooks": true` in `.claude/settings.json`.
 
 **End-to-end verification** (`e2e-verification` skill) runs in three layers:
 1. **Flow tests in code**, every story, in CI: tests that replay a whole user flow through
@@ -145,6 +177,22 @@ design principles, git — plus one file per language (`typescript`, `csharp`, `
 casing, error model, and short ✗/✓ examples. Every rule a linter or compiler can check is enforced
 by config in CI; the prose covers only what review must catch.
 
+**Standards check** (`check-standards.mjs` in the same skill, needs Node). It covers the
+rules a linter doesn't know: banned glossary words in names, types and constants outside
+their home folder, new folders without a README, files with no purpose line, components over
+150 lines, comments that name a card or a `team/` file, tests beside their source, and TODOs
+with no owner. It takes under a second, runs before lint in every recorded test run, and
+blocks the merge in CI. Only what a branch adds counts, so an existing project starts clean:
+`--all` lists what it already holds. CI can't check names, because the glossary stays on your
+machine. A rule that would often be wrong was left out and stays with the reviewer: magic
+numbers, vague names, C# classes, Rust structs, and whether a design is good. Where your
+project differs on purpose, list the path, the rules and the reason in
+`.claude/standards-exceptions.json`; updates never touch that file:
+
+```json
+[{ "path": "src/components/ui/", "rules": ["length"], "why": "copied from a component library" }]
+```
+
 **Project layout** (standards, same for every stack): `src/` holds `features/<domain>/`, `lib/`, `types/<domain>` and `constants/<domain>` — every type and constant has one home, and a feature’s new ones land first in a small contract PR so parallel stories never collide. `tests/` at the root mirrors `src/` path for path, with `tests/flows/` for flow tests and `tests/tools/` for test tooling (MCP servers, the game bridge). Logs are never written to disk. Every folder carries a short README and the root README has a Project structure section, so a new dev or a fresh Claude session can find their way without `team/`.
 
 **GitHub conventions.** One branch per ticket (`us-<n>-<slug>`, `b<n>-<slug>`). A PR title is
@@ -156,6 +204,10 @@ reviews are posted as PR comments (GitHub won't let an author approve their own 
 green CI is the merge gate. A private repo on GitHub Free has no branch protection or
 auto-merge; the team detects that and runs in manual merge mode, where the Overseer
 waits for green CI and an up-to-date branch before it squash-merges.
+
+The Overseer's rules are in `CLAUDE.md`. The parts a project needs once (Intake,
+Onboarding, Setup) are in the `project-setup` skill, word for word as they were, and
+`CLAUDE.md` says when to read them.
 
 After Gate 1 and the Tech gate the team runs autonomously. It comes back to you to test each finished
 feature, for feature questions (behavior, criteria, scope), for review loops past 2, for a
@@ -174,7 +226,7 @@ security review that returns no verdict, and for destructive actions.
 | `reviewer` | diff, plan, lessons.md, criteria, test-report.md, standards, architecture.md | review-report.md, PR review comment, bug cards (feature mode) | implements fixes; approves its own PR on GitHub |
 | `security` | PR diff / feature diff, security-standards, architecture.md | security-report.md, PR review comment | implements fixes; passes without a dep check |
 | `designer` | plan.md, architecture.md, design-system, existing UI | design.md, token config | writes business logic; ships a token without rationale |
-| `tester` | story criteria, bug card, or coverage gap, plan test list, lessons.md, code, standards, board-conventions, e2e-verification | tests/ + commits on the story branch, test-report.md, bug-board.md cards | fixes code; deletes failing tests; writes to board.md |
+| `tester` | story criteria, bug card, or coverage gap, plan test list, lessons.md, code, standards, board-conventions, e2e-verification | tests/ + commits on the story branch, test-report.md, bug-board.md cards | fixes code; deletes failing tests (a flaky one only with no cause found and a written reason); writes to board.md |
 | `verifier` | feature criteria, tests/flows/, architecture.md ## Verification, e2e-verification, `.mcp.json` servers, design.md + design-system (UI) | verify-report.md, bug-board.md cards | fixes code; passes a leg nothing exercised |
 | `scribe` | merged code, architecture.md, board.md, plan.md | README.md, docs/ on a docs PR | changes code; documents unbuilt features; links into team/ |
 | `cicd` | plan.md, architecture.md (stack), gh-workflows skill | .github/, branch protection, merge settings | touches application code |

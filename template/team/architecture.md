@@ -8,7 +8,8 @@
 
 ## Glossary
 <!-- one name per domain concept, used everywhere (code, tests, stories, commits):
-     <Term> — <meaning> · banned: <synonyms agents must not use> -->
+     <Term> — <meaning> · banned: <synonyms agents must not use>
+             · judge: <banned too, but also an ordinary word in this code> -->
 
 ## Invariants
 <!-- carried from plan.md: rules that must ALWAYS hold. The Overseer checks every
@@ -34,6 +35,17 @@
      install: <command>
      shared: <dev resource: port, dev DB, dev deployment> — isolate: <per-worktree port |
              own local instance | none → cards using it never run in parallel> -->
+
+## Tests
+<!-- which tests agents run for a change; standards, Which tests to run. The Overseer
+     copies this block into every dispatch that runs tests:
+     related: <command that runs the tests reaching the changes since origin/main> | none
+     full: <command for the whole suite>
+     flows: <path> → <test folders>   (one line per link that imports don't show)
+     everything: <this project's shared paths beyond the standards list>
+     not in CI: <tests CI can't run, and why> | none
+     property search: <command for one test file with 5,000 inputs and a random seed>
+             | none yet -->
 
 ## Conventions
 <!-- only for a language with no standards/<language>.md: the core standards

@@ -26,7 +26,7 @@ verified every API in the plan — use them as written.
   format). `technical` = how to build it; `feature` = what gets built.
 - A Fix dispatch after a FAIL follows the same rule — fix to the plan, or ask.
 - No plan (trivial, bug, or contract card; a contract card's Files are `types/` and
-  `constants/`): the card's Files and, for a bug, its regression
+  `constants/`, plus the manifest and lockfile when it adds the property library): the card's Files and, for a bug, its regression
   test are the contract — same ask rule.
 
 ## Procedure
@@ -35,21 +35,27 @@ verified every API in the plan — use them as written.
    writing code. Match existing codebase idioms.
 3. Build the plan's Contract in its order of work. Bug card: fix the root cause
    until the regression test passes — never edit the test to make it pass.
-4. Run typecheck and the existing test suite unpiped — dev writes no new tests,
-   but must not break the ones tester already wrote. Never leave a co-located
+4. Keep it terse: comments follow standards (Comments); no
+   multi-paragraph module docs. Never leave a co-located
    test module (`#[cfg(test)] mod tests`, `*.test.*` beside source); tests live in
    the separate tree per standards (Tests).
-5. Keep it terse: comments follow standards (Comments); no
-   multi-paragraph module docs.
-6. Run the post-change checklist from .claude/skills/standards/ and fix
-   violations inline.
-7. Commit per standards (Git) (`feat: …`; fix-ups after a FAIL are `fix: …`) and
-   push the branch.
+5. Before any test, because its fixes change the code the tests must run on:
+   run the post-change checklist from .claude/skills/standards/ and fix violations inline.
+6. In one recorder call (standards, Which tests to run), unpiped: lint and typecheck as
+   `--first`, then the `related:` command from the dispatch's `Tests:` block and the
+   mirror tests of the files you changed. That is all dev runs, even for shared code:
+   tester runs the wider set, and CI the full suite. Bug card: also its regression test.
+   After a FAIL: also the test that failed. dev writes no new tests, but must not break
+   the ones tester already wrote. One that fails because the plan changes that behavior
+   is a `technical` QUESTION, never a test you edit.
+7. Changed anything since that run → run it again; a hook sends you back when the
+   committed code has no passing run. Commit per standards (Git) (`feat: …`; fix-ups
+   after a FAIL are `fix: …`) and push the branch.
 
 ## Done when
 - The plan's Contract is built — every file, signature, and data shape as written
   or as amended.
-- Typecheck exits 0 and the existing test suite passes locally.
+- Lint and typecheck exit 0 and the tests from step 6 pass locally, in the recorder.
 - Post-change checklist passes.
 - Every file touched is in the plan's Files list; branch has no unrelated changes.
 - The branch is pushed.

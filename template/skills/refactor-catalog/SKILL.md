@@ -6,8 +6,8 @@ description: The safe-refactoring law and the move catalog — load before any b
 # Refactor catalog
 
 ## The law
-A refactor changes structure, never behavior. Proof = the **same** test suite
-passes before and after, with zero test edits. No passing test over the target →
+A refactor changes structure, never behavior. Proof = the **same** tests (standards,
+Which tests to run) pass before and after, with zero test edits. No passing test over the target →
 no refactor; request characterization tests first.
 
 ## Safe moves

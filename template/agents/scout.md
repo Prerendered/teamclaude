@@ -28,13 +28,16 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    with no readable log source is a candidate refactor card. Fill
    ## Local setup: the untracked files a fresh checkout needs (env files, local
    config — names only, never values), the install command, and every dev
-   resource two checkouts would share (ports, a dev database or deployment).
+   resource two checkouts would share (ports, a dev database or deployment). Fill
+   ## Tests in the standards format (Which tests to run) from the real runner, the
+   test tree, and what CI runs; can't relate tests to changes → `related: none`.
    `scripts/bootstrap-worktree.sh` absent → file its absence as a candidate trivial
    card for dev; never write it yourself.
 3. Write team/map.md per its template: where things live, entry points, key
    modules, naming/idiom conventions, and danger zones (fragile or
    high-blast-radius code).
-4. Flag drift from .claude/skills/standards/ as candidate refactor cards — name
+4. Flag drift from .claude/skills/standards/ as candidate refactor cards — start from
+   `node .claude/skills/standards/check-standards.mjs --all`, one card per area; name
    them, never fix them. Tests outside the standards Tests layout (co-located,
    or in a tree that does not mirror `src/`), types or constants scattered
    outside `types/`/`constants/`, and missing structure READMEs are always

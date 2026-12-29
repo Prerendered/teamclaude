@@ -9,6 +9,11 @@ Loaded with the core standards when team/architecture.md ## Stack lists TypeScri
 | Lint + format | `bun run check` (Biome) |
 | Typecheck | `bun run typecheck` (`tsc --noEmit`) |
 | Tests | `bun test` |
+| Related tests | `bun test --changed=origin/main` (Vitest: `vitest run --changed origin/main`) |
+
+The related command follows imports only. It can't see what a Playwright flow test
+reaches through the browser, a call made by route or generated API name, or a file read
+at run time: those need `flows:` lines (core standards, Which tests to run).
 
 ## Enforced by tooling (don't re-check by eye)
 

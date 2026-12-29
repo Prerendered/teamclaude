@@ -1,0 +1,175 @@
+// A recorded run counts only for the exact files it ran on, and the builder check reads it.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const RUNNER = fileURLToPath(new URL('../template/skills/standards/run-tests.mjs', import.meta.url));
+const CHECK = fileURLToPath(new URL('../template/hooks/check-stop.mjs', import.meta.url));
+const roots = [];
+after(() => roots.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+const setUp = () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'runner-'));
+  roots.push(root);
+  const repo = path.join(root, 'my repo');
+  mkdirSync(repo);
+  const git = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: repo, encoding: 'utf8' });
+  const commit = (file, text) => { writeFileSync(path.join(repo, file), text); git('add', '-A'); git('commit', '-q', '-m', 'x'); };
+  git('init', '-q', '-b', 'main');
+  commit('a.txt', '1');
+  const record = (by, ...commands) => spawnSync(process.execPath, [RUNNER, '--by', by, '--scope', 'related', ...commands], { cwd: repo, encoding: 'utf8' });
+  const check = (by) => spawnSync(process.execPath, [RUNNER, '--check', '--by', by], { cwd: repo, encoding: 'utf8' });
+  let agents = 0;
+  const newAgent = (prompt = `Task: x\nWorkdir: ${repo}  (the story worktree)\nBranch: us-1`) => {
+    const transcript = path.join(root, `agent-${++agents}.jsonl`);
+    writeFileSync(transcript, `${JSON.stringify({ type: 'user', message: { role: 'user', content: prompt } })}\n`);
+    const id = `test-${process.pid}-${path.basename(root)}-${agents}`;
+    return (message = 'DEV — US-1') => spawnSync(process.execPath, [CHECK], {
+      encoding: 'utf8',
+      input: JSON.stringify({ hook_event_name: 'SubagentStop', agent_type: 'dev', agent_id: id, agent_transcript_path: transcript, last_assistant_message: message, cwd: root }),
+    });
+  };
+  return { repo, git, commit, record, check, newAgent };
+};
+
+test('passes the real exit code through and stops nothing on the first failure', () => {
+  const { record, check } = setUp();
+  const run = record('tester', 'echo one', 'exit 3', 'echo three');
+  assert.equal(run.status, 3);
+  assert.match(run.stdout, /three/);
+  assert.equal(check('tester').status, 1);
+  assert.match(check('tester').stdout, /^FAILED/);
+});
+
+test('a pass stays valid when the tested files are committed, and is stale after a change', () => {
+  const { repo, git, commit, record, check } = setUp();
+  writeFileSync(path.join(repo, 'b.txt'), 'new and untracked');
+  assert.equal(record('tester', 'echo ok').status, 0);
+  assert.equal(check('tester').status, 2, 'the commit does not hold b.txt yet');
+  git('add', '-A'); git('commit', '-q', '-m', 'x');
+  assert.equal(check('tester').status, 0);
+  commit('a.txt', '2');
+  assert.equal(check('tester').status, 2);
+});
+
+test('one agent\'s run does not count as another\'s, and the latest run wins', () => {
+  const { record, check } = setUp();
+  record('dev', 'echo ok');
+  assert.equal(check('tester,reviewer').status, 2);
+  record('tester', 'exit 1');
+  record('reviewer', 'echo ok');
+  assert.equal(check('tester,reviewer').status, 0);
+});
+
+test('a pass after a failure on the same code is flaky, until the code changes', () => {
+  const { repo, commit, record, check } = setUp();
+  const flip = path.join(repo, '..', 'flip');
+  const flaky = `node -e "const f=require('fs'),p='../flip';if(!f.existsSync(p)){f.writeFileSync(p,'');process.exit(1)}"`;
+  assert.equal(record('dev', flaky).status, 1);
+  const second = record('tester', flaky);
+  assert.equal(second.status, 0);
+  assert.match(second.stdout, /flaky, not fixed/);
+  assert.equal(check('tester').status, 3);
+  assert.match(check('tester').stdout, /^FLAKY/);
+  commit('a.txt', '2');
+  assert.doesNotMatch(record('tester', flaky).stdout, /flaky/);
+  assert.equal(check('tester').status, 0);
+  rmSync(flip);
+});
+
+test('repeating a command counts its failures and is never a card\'s run', () => {
+  const { repo, check } = setUp();
+  const repeat = (command, times = '4') => spawnSync(process.execPath, [RUNNER, '--by', 'tester', '--repeat', times, command], { cwd: repo, encoding: 'utf8' });
+  const everySecond = `node -e "const f=require('fs'),p='../n',n=f.existsSync(p)?+f.readFileSync(p):0;f.writeFileSync(p,String(n+1));process.exit(n%2)"`;
+  const run = repeat(everySecond);
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /repeated: 2 of 4 failed/);
+  assert.equal(repeat('echo ok').status, 0);
+  assert.equal(repeat('echo ok', '1').status, 2);
+  assert.equal(check('tester').status, 2);
+});
+
+test('leaves the staged files alone and is visible from another worktree', () => {
+  const { repo, git, record } = setUp();
+  writeFileSync(path.join(repo, 'c.txt'), 'c');
+  record('dev', 'echo ok');
+  assert.equal(git('status', '--porcelain').stdout.trim(), '?? c.txt');
+  git('add', '-A'); git('commit', '-q', '-m', 'x');
+  git('worktree', 'add', '-q', '--detach', '../wt');
+  assert.equal(spawnSync(process.execPath, [RUNNER, '--check', '--by', 'dev'], { cwd: path.join(repo, '../wt') }).status, 0);
+});
+
+test('a cheap check that fails stops the run before the tests', () => {
+  const { record, check } = setUp();
+  const run = record('tester', '--first', 'exit 4', '--first', 'echo typecheck', 'echo slow-tests');
+  assert.equal(run.status, 4);
+  assert.doesNotMatch(run.stdout, /slow-tests|typecheck/);
+  assert.equal(check('tester').status, 1);
+  assert.match(record('tester', '--first', 'echo lint', 'echo slow-tests').stdout, /lint[\s\S]*slow-tests/);
+  assert.equal(record('dev', '--first', 'echo only-typecheck').status, 0);
+});
+
+test('refuses a run with no command or no scope', () => {
+  const { repo, record } = setUp();
+  assert.equal(record('dev').status, 2);
+  assert.equal(spawnSync(process.execPath, [RUNNER, '--by', 'dev', 'echo'], { cwd: repo }).status, 2);
+});
+
+test('a builder with passing tests may finish', () => {
+  const { record, newAgent } = setUp();
+  record('dev', 'echo ok');
+  assert.equal(newAgent()().status, 0);
+});
+
+test('a builder with failing or missing tests goes back, three times at most', () => {
+  const { record, newAgent } = setUp();
+  const stop = newAgent();
+  assert.equal(stop().status, 2);
+  assert.match(stop().stderr, /no recorded test run/);
+  record('dev', 'echo broken && exit 1');
+  const third = stop();
+  assert.equal(third.status, 2);
+  assert.match(third.stderr, /broken/);
+  const fourth = stop();
+  assert.equal(fourth.status, 0);
+  assert.match(JSON.parse(fourth.stdout).systemMessage, /without passing tests/);
+});
+
+test('a question, or a dispatch it cannot place, is never held back', () => {
+  const { newAgent } = setUp();
+  assert.equal(newAgent()('QUESTION — technical — the old test contradicts the plan').status, 0);
+  assert.equal(newAgent('Task: no worktree named').status ?? newAgent('Task: no worktree named')().status, 0);
+  assert.equal(spawnSync(process.execPath, [CHECK], { input: '' }).status, 0);
+});
+
+test('the standards check runs first by itself, reads the main checkout\'s glossary, and stops the tests', () => {
+  const { repo, git, commit, record, check } = setUp();
+  commit('.gitignore', '/team/\n/.worktrees/\n');
+  mkdirSync(path.join(repo, 'team'));
+  writeFileSync(path.join(repo, 'team', 'architecture.md'), '## Glossary\nWorkout — a planned set · banned: routine\n');
+  git('worktree', 'add', '-q', '-b', 'us-1', '.worktrees/us-1');
+  const worktree = path.join(repo, '.worktrees', 'us-1');
+  const run = (...args) => spawnSync(process.execPath, [RUNNER, '--by', 'dev', ...args], { cwd: worktree, encoding: 'utf8' });
+  const save = (text) => {
+    writeFileSync(path.join(worktree, 'a.ts'), text);
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-am', 'x'], { cwd: worktree });
+  };
+  writeFileSync(path.join(worktree, 'a.ts'), '');
+  git('-C', worktree, 'add', '-A');
+  save('const routine = 1\n');
+  const red = run('--scope', 'related', 'echo tests-ran');
+  assert.equal(red.status, 1);
+  assert.match(red.stdout, /a\.ts:1  \[names\]/);
+  assert.doesNotMatch(red.stdout, /tests-ran/);
+  save('const workout = 1\n');
+  assert.equal(run('--scope', 'related', 'echo tests-ran').status, 0);
+  const read = run('--check');
+  assert.equal(read.status, 0);
+  assert.match(read.stdout, /check-standards\.mjs\n  exit 0/);
+  assert.equal(record('tester', 'echo ok').status, 0);
+  assert.equal(check('tester').status, 0);
+});

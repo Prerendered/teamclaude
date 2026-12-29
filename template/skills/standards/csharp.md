@@ -11,10 +11,12 @@ conflicts with the core verb table, keep the verbs and use .NET casing.
 | Format + style | `dotnet format --verify-no-changes` |
 | Build (analyzers as errors) | `dotnet build -warnaserror` |
 | Tests | `dotnet test` |
+| Related tests | `dotnet test <test project>` for the changed project, and for every project that references it, directly or through another |
 
 Unity projects without a buildable .csproj: the architect records the
 equivalents (Unity's test runner in batch mode, an analyzer DLL) in
-team/architecture.md ## Conventions.
+team/architecture.md ## Conventions, and its test commands in ## Tests: `-assemblyNames`
+picks the test assemblies that reference the changed one.
 
 ## Enforced by tooling (don't re-check by eye)
 
