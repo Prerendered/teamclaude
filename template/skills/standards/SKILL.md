@@ -286,7 +286,7 @@ src/app/components/workout-tab/workout-tab.tsx
 tests/app/components/workout-tab/workout-tab.test.tsx
 ```
 
-- `tests/flows/<glossary domain>/` — flow tests (e2e-verification layer 1); a flow
+- `tests/flows/<glossary domain>/` — flow and browser tests (e2e-verification layer 1); a flow
   spans many files, so it has no single mirror.
 - `tests/tools/` — test tooling only: MCP servers (`tests/tools/mcp/<name>/`),
   the game test bridge, fakes. Never imported by app code.
@@ -299,34 +299,45 @@ tests/app/components/workout-tab/workout-tab.test.tsx
 - No log files in the repo: runtime output is read from the running process
   (e2e-verification); a test that must dump output writes to the OS temp dir.
 
-Ownership: the tester agent authors all tests (unit + criteria + flow). Dev never
+Ownership: the tester agent authors all tests (unit + criteria + flow + browser). Dev never
 writes tests — dev's obligation is to break none of the existing ones.
 
 ### Which tests to run
 
-The full suite runs once per card, in the merge check, on the code that will be merged. No
-agent runs it: not for shared code, not when unsure. Before that, run every test the
-change can reach: old tests included, not only the ones this branch edits. List the
+A browser test drives the built app in a browser. Every other test is a code test.
+
+| When | What runs | Who |
+|---|---|---|
+| While a card is built | the code tests its change can reach (below) | tester; dev only a part (dev.md) |
+| A card's merge check | every code test, and the few browser tests of `smoke:` | the merge check |
+| A feature's end, before the User tests it | every code test and every browser test | the merge check of `test-f<n>` |
+
+No agent runs a whole suite, or a browser test outside its own files: not for shared code,
+not when unsure. Browser tests are written at the feature's end too (e2e-verification,
+layer 1), so a card adds none. Two exceptions, where the card runs that one file: a bug
+that only a browser can show, and an old `smoke:` test that the card changes.
+
+Before the merge check, run every code test the change can reach: old tests included, not
+only the ones this branch edits. List the
 changed files (`git diff --name-only origin/main...HEAD`) and account for each one,
 using the `Tests:` block of your dispatch:
 
 | Changed file | Run |
 |---|---|
 | Source code | the `related:` command, and the file's mirror in `tests/` |
-| Anything under `features/<domain>/` | also `tests/flows/<domain>/` |
-| A path on a `flows:` line | also the test folders that line names |
+| Anything under `features/<domain>/` | also the code tests in `tests/flows/<domain>/` |
+| A path on a `flows:` line | also the code tests in the folders that line names |
 | A test | that test |
-| Shared: `lib/`, `types/`, `constants/`, common components, database schema or migrations, public contracts, test helpers (not a new one that only this card's tests use), config, lockfiles, any `shared:` path | the `related:` command, which follows imports into every feature, the flow folder of each domain this card works in, and the `smoke:` command |
-| Deleted or moved, or read at run time instead of imported (data, assets, translations) with no `flows:` line | the tests that name it or its folder (search `tests/`), and `smoke:` |
+| Shared: `lib/`, `types/`, `constants/`, common components, database schema or migrations, public contracts, test helpers (not a new one that only this card's tests use), config, lockfiles, any `shared:` path | the `related:` command, which follows imports into every feature, and the code tests in the flow folder of each domain this card works in |
+| Deleted or moved, or read at run time instead of imported (data, assets, translations) with no `flows:` line | the tests that name it or its folder (search `tests/`) |
 | Prose docs | nothing |
 
 - Unsure what a change reaches → the shared row, and say what you're unsure of on your
-  `Tested:` or `Tests:` line. `smoke: none yet` → the flow folder of the feature built last.
-  No `Tests:` block → ask the Overseer for it.
+  `Tested:` or `Tests:` line. No `Tests:` block → ask the Overseer for it.
 - A run that executed 0 tests is not a pass, whatever its exit code: most runners exit
-  0 when nothing matches. Changed source and 0 tests → the tests of the changed file's
-  folder, and `smoke:`.
-- Tests listed under `not in CI:` run on every card, because no later check runs them.
+  0 when nothing matches. Changed source and 0 tests → the tests of the file's folder.
+- Code tests listed under `not in CI:` run on every card, because no later check runs them.
+  Browser tests listed there run on this machine at the feature's end.
 - Run them through the recorder, from `Workdir`, so nobody has to repeat the run:
   `node .claude/skills/standards/run-tests.mjs --by <your agent name> --first "<lint + format check>" --first "<typecheck>" "<test command>" …`
   The standards check goes first by itself. It and the `--first` checks take seconds, and
@@ -339,8 +350,9 @@ The block is team/architecture.md ## Tests:
 
 ```
 related: <command that runs the tests reaching the changes since origin/main (language file)>
-full: <command for the whole suite: only the merge check runs it>
-smoke: <command for a few flow tests that start the app and open each finished feature, under about 2 minutes> | none yet
+code: <command for every code test: only the merge check runs it>
+browser: <command for every browser test: only the merge check of test-f<n> runs it> | none
+smoke: <command for the browser tests tagged @smoke: they start the app and open each finished feature, under about 2 minutes> | none yet
 flows: <path> → <test folders>
 shared: <this project's other shared paths>
 not in CI: <tests CI can't run, and why> | none
@@ -349,8 +361,8 @@ property search: <command for one test file with 5,000 inputs and a random seed>
 
 `flows:` holds one line per link that imports don't show: an API route or event a
 screen depends on, a translation file, a feature that another feature's flow passes
-through. `smoke:` is what still shows, before review, that a shared change broke a part of
-the app nobody thought of. The Overseer keeps both.
+through. `smoke:` is what still shows on each card that the app starts and its main screens
+open; without a browser it is `none yet`. The Overseer keeps both.
 
 ### Flaky tests
 
@@ -369,7 +381,7 @@ A test that fails and then passes on the same code is flaky, and flaky is a bug.
 
 ## Git
 
-Branches: the ticket — `us-<n>-<slug>` (story), `b<n>-<slug>` (bug), `contract-f<n>` (a feature's types and constants), `docs-f<n>` (feature docs), `test-f<n>` (a feature's coverage gaps); kebab-case. One ticket per branch. Branch off `origin/main` only. Deleted on merge. Never commit directly to `main`.
+Branches: the ticket — `us-<n>-<slug>` (story), `b<n>-<slug>` (bug), `contract-f<n>` (a feature's types and constants), `docs-f<n>` (feature docs), `test-f<n>` (a feature's browser tests and coverage gaps); kebab-case. One ticket per branch. Branch off `origin/main` only. Deleted on merge. Never commit directly to `main`.
 
 Commits: `<type>: <description>` — imperative, lowercase, no period (`feat: add user auth and cache`). Types: feat, fix, test, refactor, docs, chore, ci. No ticket ID in the message — the branch and PR title carry it. Squash merge to `main` via auto-merge, with the subject `<type>: <description> (#<pr>)`; PRs require green CI.
 

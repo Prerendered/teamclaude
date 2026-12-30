@@ -1,6 +1,6 @@
 ---
 name: e2e-verification
-description: The three verification layers — flow tests in code, runtime observation through MCP/CLI, and a per-project game test bridge — plus per-stack drivers and the .mcp.json rules. Load when designing ## Verification (architect, scout), planning tests (planner), writing flow tests (tester), or running the runtime check (verifier).
+description: The three verification layers — flow and browser tests in code, runtime observation through MCP/CLI, and a per-project game test bridge — plus per-stack drivers and the .mcp.json rules. Load when designing ## Verification (architect, scout), planning tests (planner), writing flow or browser tests (tester), or running the runtime check (verifier).
 ---
 
 # E2E verification
@@ -10,22 +10,40 @@ catches what the one below can't.
 
 | Layer | What | When | Who |
 |---|---|---|---|
-| 1 — Flow tests | Code that replays a whole user flow through the real modules | Every story, in CI | tester |
+| 1 — Flow and browser tests | Code that replays what a user does through the real modules | Flow tests: every story. Browser tests: once per feature, at Feature acceptance | tester |
 | 2 — Runtime observation | The real app running; Claude drives it and reads its logs, console, network, state | Feature acceptance | verifier |
 | 3 — Game test bridge | A dev-only bridge inside the game so layer 2 can drive and read it | Game/mod projects | designed per project |
 
-## Layer 1 — flow tests
+## Layer 1 — flow and browser tests
 
-- A flow test starts where the user starts (a route, a command, an event) and
-  asserts what the user would see at the end, passing through the real logic,
-  real storage (a local or in-memory instance of the real DB, never a mock of
-  it), and real validation. Only true externals (payment provider, third-party
-  API, the game engine) are faked, at their boundary.
-- One flow test per user-facing criterion; unit tests cover the rest.
-- Web UI flows: Playwright tests in the test tree, run headless in CI.
+Both start where the user starts, assert what the user would see at the end, and pass
+through the real logic, real storage (a local or in-memory instance of the real DB, never a
+mock of it), and real validation. Only true externals (payment provider, third-party API,
+the game engine) are faked, at their boundary. When each kind runs: standards, Which tests
+to run.
+
+**Flow tests** need no browser, so they are ordinary code tests, written and run with each
+story: a command, an event, a route handler, a rendered page component.
 - Games and mods: the plan splits game-independent logic from thin engine
   hooks; flow tests drive the logic through fakes of the hooks. No game launch.
-- Flow tests are committed and run in CI like every other test.
+
+**Browser tests** drive the built app in a real browser (Playwright, headless). They are
+slow and take every core, so a feature gets one small set, written when its stories are all
+merged. They test the feature as a whole:
+- One test is a journey: what a person does from start to end, across stories, asserting at
+  each step what they see. `add a workout → it's in the list → log a set → delete it → undo`,
+  not five tests that each open the page again.
+- As few journeys as cover every ## Browser tests line of the feature's plans; one per kind of
+  user and goal is usually enough, each in its own file. Each brings its own data (its own
+  user, when it needs an empty start) and needs no other to run first.
+- A check that the next step doesn't depend on is soft (`expect.soft`), so one fault doesn't
+  hide the rest of the journey.
+- One more test per feature is tagged `@smoke`: it opens the feature's main screen and sees
+  its content, in a few seconds. The `smoke:` command runs these. Over about 2 minutes in all
+  → take the tag off the least useful one.
+- What differs only by input, role, empty state or error text belongs in a code test. A
+  browser test is for what only the assembled app shows: moving between pages, the session,
+  focus and keyboard, layout, a real download.
 
 ## Layer 2 — runtime observation
 

@@ -79,7 +79,11 @@ budget: 6 options per use case, verified with 1–2 current sources each.
    Write architecture.md ## Tests in the standards format (Which tests to run). Name
    every link that imports don't show on a `flows:` line; a missing one lets a broken
    test pass unnoticed until CI. No tool relates tests to changes on this stack →
-   write how to pick them by project or folder. `smoke: none yet`: there are no flow tests.
+   write how to pick them by project or folder. `code:` leaves the browser tests out, by the
+   file name the language file gives them. A stack with a
+   browser → install Playwright in the scaffold with its config (`testMatch` from the language
+   file, the app on the worktree's own port), because `test-f<n>` may hold only tests. No
+   browser → `browser: none`. `smoke: none yet`: there are no browser tests.
    plan.md has invariants → set up the property library from
    .claude/skills/standards/property-tests.md in the scaffold,
    with a Decisions line.

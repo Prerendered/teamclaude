@@ -43,9 +43,10 @@
      copies this block into every dispatch that runs tests:
      related: <command that runs the tests reaching the changes since origin/main, or how to
               pick them by project or folder>
-     full: <command for the whole suite: only the merge check runs it>
-     smoke: <command for a few flow tests that start the app and open each finished
-             feature, under about 2 minutes> | none yet
+     code: <command for every code test: only the merge check runs it>
+     browser: <command for every browser test: only the merge check of test-f<n> runs it> | none
+     smoke: <command for the browser tests tagged @smoke: they start the app and open each
+             finished feature, under about 2 minutes> | none yet
      flows: <path> → <test folders>   (one line per link that imports don't show)
      shared: <this project's shared paths beyond the standards list>
      not in CI: <tests CI can't run, and why> | none

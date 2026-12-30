@@ -3,10 +3,11 @@
 # Test report — [Project]
 
 <!-- entry format:
-## [date] — [story]
-Tested: <commit> · <related | related + smoke — why> · <n> passed, <n> failed
+## [date] — [story | F<n>]
+Tested: <commit> · <related | browser tests of F<n>> · <n> passed, <n> failed
 ### Criteria coverage
 - [✓|✗] <criterion> — <test file::case>
+- [later] <criterion> — browser only, at the feature's end
 ### Risk assessment
 - <failure class considered> — <finding | clear>
 ### Cards filed

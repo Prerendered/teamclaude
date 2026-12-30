@@ -4,7 +4,7 @@
 //   node .claude/skills/standards/run-tests.mjs --by <agent> [--first "<command>" …] "<command>" …
 // --first is for the cheap checks (lint, typecheck): one that fails stops the run before
 // any test starts. check-standards.mjs always goes before them, so nobody can forget it.
-//   node .claude/skills/standards/run-tests.mjs --merge-check [--first "<command>" …] "<full suite>"
+//   node .claude/skills/standards/run-tests.mjs --merge-check [--first "<command>" …] "<command>" …
 //   node .claude/skills/standards/run-tests.mjs --by <agent> --repeat <n> "<command>"
 //   node .claude/skills/standards/run-tests.mjs --check --by <agent>[,<agent>]
 // A record is tied to the content of the files, not the commit: committing what was
@@ -15,7 +15,8 @@
 // --repeat runs a command n times to measure a flaky test; it never counts as a run.
 // A dev's run leaves out the old tests that the plan says will change, because only tester
 // may edit them. Everything else still has to pass, and no other agent's run leaves them out.
-// --merge-check is the one full run of a card, on this machine. It refuses code that isn't
+// --merge-check is a card's run of every code test and the smoke set, on this machine, and of
+// the browser tests too on a feature's test-f<n> branch. It refuses code that isn't
 // committed or is behind origin/main, because that isn't what would reach main. It skips
 // the run when these same commands already passed on these same files and nothing failed on
 // them since. Exits 0 passed (now or before), 1 failed, 2 not run, and 3 flaky: it passed
@@ -101,7 +102,7 @@ const runCommand = (command, run = command) => new Promise((resolve) => {
 });
 
 const usage = (message) => {
-  console.error(`error: ${message}\nusage: run-tests.mjs --by <agent> [--first "<command>" …] "<command>" …\n       run-tests.mjs --merge-check [--first "<command>" …] "<full suite>"\n       run-tests.mjs --by <agent> --repeat <n> "<command>"\n       run-tests.mjs --check --by <agent>[,<agent>]`);
+  console.error(`error: ${message}\nusage: run-tests.mjs --by <agent> [--first "<command>" …] "<command>" …\n       run-tests.mjs --merge-check [--first "<command>" …] "<command>" …\n       run-tests.mjs --by <agent> --repeat <n> "<command>"\n       run-tests.mjs --check --by <agent>[,<agent>]`);
   process.exit(2);
 };
 
@@ -188,9 +189,9 @@ const main = async () => {
     const arg = args.shift();
     if (arg === '--by') by = args.shift() ?? '';
     // 4.0.0 asked for it. An agent that still sends it gets the one scope agents have.
-    else if (arg === '--scope') { if (args.shift() !== 'related') usage('only the merge check runs the full suite (standards, Which tests to run)'); }
+    else if (arg === '--scope') { if (args.shift() !== 'related') usage('only the merge check runs a whole suite (standards, Which tests to run)'); }
     else if (arg === '--check') check = true;
-    else if (arg === '--merge-check') { scope = 'full'; by = 'merge-check'; }
+    else if (arg === '--merge-check') { scope = 'merge'; by = 'merge-check'; }
     else if (arg === '--first') first.push(args.shift() ?? usage('--first needs a command'));
     else if (arg === '--repeat') repeat = Number(args.shift());
     else if (arg.startsWith('--')) usage(`unknown flag ${arg}`);
@@ -224,15 +225,15 @@ const main = async () => {
   // A run that was killed can have left them aside.
   const planned = plannedOldTests(cwd);
   putBack(planned);
-  if (scope === 'full' && !commands.length) usage('--merge-check needs the command of the full suite');
-  const tree = scope === 'full' ? requireMergeable(cwd) : workingTree(cwd);
-  if (scope === 'full') {
+  if (scope === 'merge' && !commands.length) usage('--merge-check needs the commands of the tests');
+  const tree = scope === 'merge' ? requireMergeable(cwd) : workingTree(cwd);
+  if (scope === 'merge') {
     const wanted = [...first, ...commands];
     const runs = runsOn(cwd, tree);
     const at = runs.findLastIndex((run) => run.exit === 0 && !run.setAside && wanted.every((w) => run.commands.some((c) => c.command === w)));
     if (at >= 0 && !runs.slice(at).some((run) => failedTests(run).length)) {
       const isFlaky = runs.slice(0, at).some((run) => failedTests(run).some((c) => wanted.includes(c.command)));
-      console.log(`ALREADY PASSED${isFlaky ? ' after failing on the same files: flaky' : ''} · by ${runs[at].by} · ${runs[at].commit.slice(0, 7)} · ${runs[at].ts}\nThese are the same files, so the full suite isn't run again.`);
+      console.log(`ALREADY PASSED${isFlaky ? ' after failing on the same files: flaky' : ''} · by ${runs[at].by} · ${runs[at].commit.slice(0, 7)} · ${runs[at].ts}\nThese are the same files, so nothing is run again.`);
       process.exitCode = isFlaky ? 3 : 0;
       return;
     }
@@ -265,7 +266,7 @@ const main = async () => {
   const failedBefore = runsOn(cwd, tree).filter((r) => leftOutSame(r, run)).some((r) => failedTests(r).some((c) => results.some((r) => r.command === c.command)));
   if (exit === 0 && failedBefore) console.log('\nThis failed before on the same code: it is flaky, not fixed. See standards, Flaky tests.');
   console.log(`\nrecorded: ${exit === 0 ? 'PASSED' : `FAILED (exit ${exit})`} · by ${by} · ${scope} · ${commit.slice(0, 7)}`);
-  if (scope !== 'full') process.exitCode = exit;
+  if (scope !== 'merge') process.exitCode = exit;
   else if (exit !== 0) process.exitCode = 1;
   else process.exitCode = failedBefore ? 3 : 0;
 };

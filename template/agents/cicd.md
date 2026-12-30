@@ -18,9 +18,10 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 1. Read team/architecture.md to learn the stack, then .claude/skills/gh-workflows/.
 2. Create CI that runs, on every PR, the standards check
    (.claude/skills/gh-workflows/), each language's lint + format check,
-   typecheck/build, and whole test suite (flow tests included) — the commands in its
-   standards file (or architecture.md ## Conventions and ## Tests). Only jobs the project uses, no template
-   leftovers.
+   typecheck/build, and every code test (flow tests included) — the commands in its
+   standards file (or architecture.md ## Conventions and ## Tests). The project has a browser →
+   also the job that runs every browser test, only for `test-f<n>` branches and by hand. Only
+   jobs the project uses, no template leftovers.
 3. Verify each GitHub Action's current version in its repo, then pin it to
    the commit SHA (tag as a trailing comment).
 4. Configure dependency caching for the stack's package manager.
@@ -32,8 +33,8 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    PR title with a blank body.
 
 ## Done when
-- CI runs the standards check, typecheck + the whole test suite on a test PR and
-  passes; any test it can't run is named in the output, for the Overseer to add to
+- CI runs the standards check, typecheck + every code test on a test PR and passes, with
+  the browser job skipped; any test it can't run is named in the output, for the Overseer to add to
   `not in CI:`.
 - Every action pinned to a SHA verified current.
 - Direct push to main is rejected — or `Merge mode: manual` is reported with the

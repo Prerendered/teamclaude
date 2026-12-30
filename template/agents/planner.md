@@ -38,19 +38,27 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    its Scope names already made. Copy that Scope too: reviewer checks against this list. Any
    other difference you need, or a drawing you can't match → return it as a feature QUESTION
    now, not during the build.
-5. Write the test list tester builds from: one case per criterion plus the edge
-   cases and failure classes this design creates. Mark each user-facing
-   criterion's case `[flow]` (e2e-verification layer 1). A drawn screen gets one `[flow]` case
-   that finds its elements in order with their words, plus one per drawn state: never one
-   per element. Mark a rule that must hold for every input `[property]`, only in the cases .claude/skills/standards/property-tests.md lists, and name
+5. Write the test list tester builds from: one case per criterion that code can show, plus the edge
+   cases and failure classes this design creates. Every case is a code test: no browser.
+   Mark one that replays a user's flow through the real modules `[flow]` (e2e-verification
+   layer 1). A drawn screen gets one case that renders it and finds its elements in order
+   with their words, plus one per drawn state: never one per element. Mark a rule that must hold for every input `[property]`, only in the cases .claude/skills/standards/property-tests.md lists, and name
    the function that decides it. The project has no property library yet → add it to
    Files as `[contract]` (manifest and lockfile) with a Decisions line. Game project: add to the
    Contract the bridge probes and commands the verifier needs to reach each
    criterion (layer 3); a criterion no probe can reach is noted as a manual test.
+   The project has a browser (architecture.md ## Tests, `browser:`) → list under ## Browser
+   tests what a person does and sees on the main way through each user-facing criterion; its
+   variants (wrong input, empty, another role) stay in the Test list. tester writes those once
+   for the whole feature, at its end, not on this card. A criterion that no code test can show
+   (keyboard focus, layout, a real download) says `browser only: <why>` on its line and needs
+   no case above.
    Then search `tests/` for what this plan changes: signatures, words, behavior. Each
    existing test file that expects the old one goes under ## Old tests that change, by its
    path, with what it must expect now. tester updates those files, and dev's run leaves them
-   out until then. So never list a file for a failure this plan doesn't explain.
+   out until then. So never list a file for a failure this plan doesn't explain. An old
+   browser test goes under ## Browser tests as `old:` instead, to be updated at the feature's
+   end, unless `smoke:` runs it: every card's merge check does, so it changes with this card.
 6. Write team/plans/US-<n>.md in the format below.
 
 ## Procedure — refresh mode
@@ -105,6 +113,9 @@ Base: <origin/main sha the plan was written against>
 - [property] <rule that must hold for every input> — on <file>::<function>
 ## Old tests that change   (only when there are some)
 - <path of the existing test file> — <what it must expect now>
+## Browser tests   (written at the feature's end; only when the project has a browser)
+- <what the person does> → <what they see> — <criterion> [— browser only: <why>]
+- old: <path of the existing browser test> — <what it must expect now>
 ## New terms
 - <Term> — <meaning> · banned: <synonyms> | none
 ## Risks
