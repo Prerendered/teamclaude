@@ -11,10 +11,17 @@ description: CI workflow, merge settings, and branch protection templates — lo
   with the tag as a trailing comment. Never pin a mutable tag.
 - Only include jobs the project actually uses — no template leftovers.
 - Cache dependencies for the stack's package manager.
-- CI must run lint + format check, typecheck, and the **whole** test suite on every
+- CI must run lint + format check, typecheck, and **every code test** on every
   PR — the commands from each language's standards file, never the related-tests one.
-  Agents run only the tests related to their change, so this is the one full run. A push
-  makes the run before it worthless, so the workflow cancels that one (`concurrency`). A
+  Agents run only the tests related to their change, so this is the one run of them all.
+- Browser tests are slow, so only the `smoke:` ones run on every PR. Every
+  browser test runs in a job of its own, on a feature's `test-f<n>` branch or started by
+  hand. Skip it with `if:` on the job, never with a branch or path filter on the workflow:
+  a skipped job counts as passed for a required check, a skipped workflow leaves it pending
+  and blocks the merge [ref: https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks].
+  Make it a required check too, or `test-f<n>` can merge without it. No browser in the
+  project → no such job and no smoke step.
+- A push makes the run before it worthless, so the workflow cancels that one (`concurrency`). A
   test CI can't run goes on the `not in CI:` line of team/architecture.md ## Tests.
 - CI also runs `node .claude/skills/standards/check-standards.mjs`, first. It compares the
   PR with main, so the checkout needs `fetch-depth: 0`. The glossary isn't in the repo, so
@@ -31,6 +38,7 @@ name: ci
 on:
   pull_request:
     branches: [main]
+  workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -53,7 +61,19 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run typecheck
-      - run: bun test
+      - run: bun test .test.
+      # The `smoke:` command: passes while no test has the tag yet.
+      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright test --grep @smoke --pass-with-no-tests
+
+  browser:
+    # A skipped job counts as passed, so other PRs don't wait for this one.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'test-f')
+    runs-on: ubuntu-latest
+    steps:
+      # checkout, setup, cache and install as above
+      - run: bunx playwright install --with-deps chromium
+      - run: bunx playwright test
 ```
 
 Replace every `<verify-current-sha>` after checking the action's releases page —
@@ -77,15 +97,17 @@ gh api -X PUT "repos/{owner}/{repo}/branches/main/protection" \
   -H "Accept: application/vnd.github+json" \
   -F "required_status_checks[strict]=true" \
   -F "required_status_checks[contexts][]=check" \
+  -F "required_status_checks[contexts][]=browser" \
   -F "enforce_admins=true" \
   -F "required_pull_request_reviews=null" \
   -F "restrictions=null"
 ```
 
-Result to verify: direct push to main rejected; PRs require the `check` job green.
+Result to verify: direct push to main rejected; PRs require the `check` job green,
+and `browser` green or skipped (leave that line out when there is no such job).
 No required approvals: the same identity opens and reviews every PR, and GitHub
 does not let an author approve their own PR — reviews are comments, CI is the gate.
-CI with several jobs → list each job name under `contexts`.
+CI with more jobs → list each job name under `contexts`.
 
 ### No protection available → manual merge mode
 

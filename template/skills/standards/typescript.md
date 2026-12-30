@@ -8,12 +8,17 @@ Loaded with the core standards when team/architecture.md ## Stack lists TypeScri
 |---|---|
 | Lint + format | `bun run check` (Biome) |
 | Typecheck | `bun run typecheck` (`tsc --noEmit`) |
-| Tests | `bun test` |
-| Related tests | `bun test --changed=origin/main` (Vitest: `vitest run --changed origin/main`) |
+| Code tests | `bun test .test.` (Vitest: `vitest run`) |
+| Related tests | `bun test .test. --changed=origin/main` (Vitest: `vitest run --changed origin/main`) |
+| Browser tests | `bunx playwright test` (`smoke:` → `bunx playwright test --grep @smoke`) |
 
-The related command follows imports only. It can't see what a Playwright flow test
-reaches through the browser, a call made by route or generated API name, or a file read
-at run time: those need `flows:` lines (core standards, Which tests to run).
+Browser tests are `<name>.spec.ts`, every other test `<name>.test.ts(x)`. `bun test` and Vitest
+pick up both, so `.test.` in the Bun command keeps the browser tests out; Vitest needs
+`include: ['tests/**/*.test.{ts,tsx}']`, and Playwright `testMatch: '**/*.spec.ts'`.
+
+The related command follows imports only. It can't see a call made by route or generated
+API name, or a file read at run time: those need `flows:` lines (core standards, Which
+tests to run).
 
 ## Enforced by tooling (don't re-check by eye)
 
@@ -86,7 +91,8 @@ CI runs lint, typecheck, and tests on every PR (gh-workflows).
   `v.*`) at the boundary.
 - **Tests**: Bun; `tests/` mirrors `src/` (core standards, Tests); files
   `<name>.test.ts(x)` — the suffix is how Bun finds them; `@/` imports; `describe` by
-  function, `it` as a sentence; no snapshot tests. Web UI flow tests: Playwright.
+  function, `it` as a sentence; no snapshot tests. A page or component
+  is rendered in jsdom or happy-dom with Testing Library.
 
 ## Examples
 

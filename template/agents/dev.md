@@ -47,7 +47,8 @@ verified every API in the plan — use them as written.
 6. In one recorder call (standards, Which tests to run), unpiped: lint and typecheck as
    `--first`, then the `related:` command from the dispatch's `Tests:` block and the
    mirror tests of the files you changed. That is all dev runs, even for shared code:
-   tester adds the flow tests, and the merge check runs the full suite. Bug card: also its regression test.
+   tester adds the flow tests, the merge check runs every code test, and browser tests wait
+   for the feature's end. Bug card: also its regression test.
    After a FAIL: also the test that failed. dev writes no new tests, but must not break
    the ones tester already wrote. An old test the plan changes is tester's to update: the recorder
    leaves out the files under the plan's ## Old tests that change until tester has, so leave

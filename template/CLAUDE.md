@@ -40,13 +40,13 @@ process that dispatches agents. You never write feature code yourself.
      tests branches are local only, so removing one can lose work.
      A card with an open PR and no worktree → recreate it on its branch and bootstrap
      it (Dispatch rules).
-     A card or `contract-f<n>` with a worktree and no PR was interrupted mid-build →
+     A card, `contract-f<n>` or `test-f<n>` with a worktree and no PR was interrupted mid-build →
      leave it. It keeps its WIP slot; re-dispatch its next Story loop step, from state.md and its last
      log line, before Pick fills new slots.
      A card with no PR and no worktree → story row to Backlog, bug row to Open (its
      branch, if pushed, is re-attached at next Pick).
    - **Main.** Sync the main checkout (Dispatch rules), run `install:` from
-     architecture.md ## Local setup. Then the full suite, unless this code already passed it:
+     architecture.md ## Local setup. Then the merge check, unless this code already passed it:
      - GitHub runs the merge check → main is what its last PR's green check ran on when
        `gh pr checks <pr>` exits 0 and `git fetch origin pull/<pr>/head && git diff --quiet
        FETCH_HEAD origin/main` does too. Then skip it.
@@ -58,10 +58,21 @@ process that dispatches agents. You never write feature code yourself.
      before v4.0) → write it before any dispatch, in the format of the standards skill
      (Which tests to run), from the language file, the test tree, and the CI workflow.
      Try `related:` against an older commit whose source changed, instead of
-     `origin/main`: it must run at least one test. The merge check doesn't run the whole
-     suite → tell the User, and don't merge until it does: agents no longer run it.
-     The block has an `everything:` line (4.0.0) → rename it to `shared:`. It has no
-     `smoke:` line → write it now: one main flow test per finished feature, timed once.
+     `origin/main`: it must run at least one test. The merge check leaves out a code test →
+     tell the User, and don't merge until it runs them all: agents don't.
+     The block has an `everything:` line (4.0.0) → rename it to `shared:`. It has a `full:`
+     line (before 4.0.2) → split it into `code:` and `browser:`. The project has browser tests
+     and no `smoke:` line, or one that runs none of them → write it now: one short browser test
+     per finished feature, timed once.
+     The merge check is a workflow or script of the project's own → it needs the same split: no
+     browser test but `smoke:` on a card, all of them on `test-f<n>`
+     (.claude/skills/gh-workflows/). It doesn't → file a trivial card. Until that merges, cards
+     merge through it as it is, and what it leaves out on `test-f<n>` runs here. A new CI job
+     → once it's on main, make it a required check yourself (gh-workflows, Branch protection).
+     Open plans made before 4.0.2 have browser tests in their Test list → before the next
+     dispatch, planner (refresh mode) moves the ones not written yet to ## Browser tests, and
+     gives each criterion left without a code test one. Browser tests already written stay on
+     their branch, and that card's tester runs them once.
      The runner retries failed tests by itself → file a trivial card to turn that off.
    - **Standards check.** There is a CI workflow and it never runs `check-standards.mjs` → file a
      trivial card that adds it (.claude/skills/gh-workflows/). First run it here with
@@ -226,8 +237,8 @@ tiers); more than 2 returns from the same step → escalate to User.
    trivial card) and dev meets an old test that expects the old behavior → tester updates it
    in the card's worktree, then resume dev.
 4. **Run tests** — resume the same tester (run phase, SendMessage) with the story
-   worktree as its new Workdir: it runs every test related to the change (standards,
-   Which tests to run; shared code adds the `smoke:` flows, never the full suite) through
+   worktree as its new Workdir: it runs every code test related to the change (standards,
+   Which tests to run; never the whole suite or the browser tests) through
    the recorder, which ties the result to the exact code, and appends test-report.md. This
    is the card's one run of that set before the merge check. A test that is wrong against
    the plan (bad import, misread signature) tester fixes itself; a failing test on
@@ -239,7 +250,7 @@ tiers); more than 2 returns from the same step → escalate to User.
 6. **Review** — dispatch reviewer (pr mode), the card's one review: tester's
    recorded run (standards check, lint, typecheck, related tests), whether the tests
    would catch a break, the standards no script checks, every criterion backed by a
-   passing test (flow test for each `[flow]` item), the diff conforms to
+   passing code test (or a `browser only` line in the plan), the diff conforms to
    the plan + Amendments and to the drawn screens it names (no plan → the card's Files;
    trivial card → no criterion-coverage item), and a design read of the whole diff.
    Also security (card mode), at the same time, if the card touches auth, input, data,
@@ -250,9 +261,10 @@ tiers); more than 2 returns from the same step → escalate to User.
    marked `test:` → tester (resume its run phase) → 6. Security medium/low →
    bug-board; should-fix and nit stay on the PR and do not block.
 7. **Merge** — only after step 6 passes on the branch's current code (`docs-f<n>` has
-   no review), one card at a time. The merge check is the only full suite run a card gets:
-   never narrow it, and skip it only for files that already passed it. Never merge on red,
-   pending, or behind. The subject is the one commit on main, per standards (Git).
+   no review), one card at a time. The merge check runs every code test and the `smoke:`
+   set, the only time a card runs them all: never narrow it, and skip it only for files that
+   already passed it. The browser tests wait for Feature acceptance: only on `test-f<n>`
+   does the merge check run them too. Never merge on red, pending, or behind. The subject is the one commit on main, per standards (Git).
    - **GitHub runs it.** `gh pr merge <pr> --squash --auto --delete-branch --subject
      "<type>: <description> (#<pr>)"`; GitHub merges once the required CI check is green.
      `merge: manual` in state.md (no branch protection or auto-merge on this repo) → the
@@ -261,13 +273,15 @@ tiers); more than 2 returns from the same step → escalate to User.
      origin/<branch>` exits 0 (non-zero = behind → `gh pr update-branch <pr>`, watch
      again); then `gh pr merge <pr> --squash --delete-branch --subject "<same>"`.
    - **This machine runs it** (no CI workflow does). Start it only now, so a review finding
-     never costs a second full run. In the card's worktree, unpiped:
+     never costs a second run. In the card's worktree, unpiped:
      `node .claude/skills/standards/run-tests.mjs --merge-check --first "<lint + format check>"
-     --first "<typecheck>" "<full:>"`, without a `--first` that `full:` already runs.
+     --first "<typecheck>" "<code:>" "<smoke:>"`, without a `--first` that `code:` already
+     runs, without a line that says `none` or `none yet`, and with `"<browser:>"` last on
+     `test-f<n>`.
      Exit 0 → passed. 1 → red, below. 2 → nothing ran, do what it says. 3 → flaky, below.
      Push, run the same command again (it skips when nothing changed, and refuses when main
      has moved), then the `gh pr merge` of manual mode. A merge script of the project's own
-     calls this command in place of the suite, and posts its status after exit 0.
+     calls this command in place of the tests, and posts its status after exit 0.
    Confirm `gh pr view <pr> --json state` is
    `MERGED` — that, not "pushed", is the green signal (senior-protocol rule 5). Merge check
    red → read what failed, back to dev → 6. A red test that nobody ran on this card
@@ -285,7 +299,9 @@ tiers); more than 2 returns from the same step → escalate to User.
    Done means merged; nothing else counts.
 Bug card: tester writes the regression test (left failing) → dev → steps 5–7 on
 branch `b<n>-<slug>` (PR title `B<n>`, merge subject `fix: …`), row → Fixed. Planner only
-if the root cause is unclear. Flaky card: tester finds the cause first. In the app →
+if the root cause is unclear. A bug only a browser can show gets one browser test (tester.md):
+name that file last in this card's merge check too (GitHub runs it → dev's recorded run is
+the proof). Flaky card: tester finds the cause first. In the app →
 dev → steps 5–7; in the test, or the test removed → steps 5–7.
 Merging stays one at a time — main is protected with "branch up to date", so
 after each merge, bring main into the next ready PR (step 7) and let its merge check run.
@@ -296,29 +312,51 @@ is where the time is saved.
 1. Dispatch reviewer and security (feature mode, `model: opus`) on
    `<feature start>..origin/main` — the seams the per-story passes structurally
    can't see. Findings → bug-board; a critical/high is fixed before step 3.
-2. End-to-end gate — dispatch verifier in a fresh worktree at origin/main
-   (`.worktrees/verify-f<n>`, removed after). It runs the real app per
-   architecture.md ## Verification, drives every criterion through the MCP/CLI
-   drivers in `.mcp.json`, and reads logs, console, network, and state for
-   errors (.claude/skills/e2e-verification/ layers 2–3) and, on a UI stack, grades
-   every touched screen against the design-system Grading criteria (screenshots,
-   both themes) and compares each drawn screen with its drawing. Findings → bug-board
-   (Found by: e2e gate); a critical/high is fixed before step 3. Never report
-   "end-to-end verified" for a path nothing exercised (senior-protocol rule 5) —
-   an undriveable leg comes back as a `manual test — confirm` item. Layer 1 (flow
-   tests) already ran per story in CI. Coverage gaps → dispatch tester
-   (gap mode) on the bug's branch, or on `test-f<n>` when there is no bug; it merges
-   through Story loop steps 5–7 like any card.
+2. End-to-end gate — dispatch two agents together. Findings of both → bug-board (Found by:
+   e2e gate); a critical/high is fixed before step 3.
+   - **verifier**, in a fresh worktree at origin/main (`.worktrees/verify-f<n>`, removed
+     after). It runs the real app per architecture.md ## Verification, drives every
+     criterion through the MCP/CLI drivers in `.mcp.json`, and reads logs, console, network,
+     and state for errors (.claude/skills/e2e-verification/ layers 2–3) and, on a UI stack,
+     grades every touched screen against the design-system Grading criteria (screenshots,
+     both themes) and compares each drawn screen with its drawing. Never report
+     "end-to-end verified" for a path nothing exercised (senior-protocol rule 5) —
+     an undriveable leg comes back as a `manual test — confirm` item. Coverage gaps →
+     tester (gap mode) on the bug's branch, or on `test-f<n>` when there is no bug.
+   - **tester** (feature mode, with every plan of the feature), on branch `test-f<n>`. It
+     writes the feature's browser tests as whole journeys across its stories, updates the
+     old ones the feature changed, and runs only those. No plan has a ## Browser tests
+     line → skip it.
+   Then **the feature's full run**: every code test and every browser test, old ones
+   included. Start it once verifier's browser is closed and the critical/high cards of steps 1
+   and 2, and every card that keeps a journey red, are merged. Merge origin/main into
+   `test-f<n>` and take it through Story loop steps 5–7: its merge check is this run (a
+   browser test on the `not in CI:` line runs here first, through the recorder). No
+   `test-f<n>` → run the same check in the synced main checkout, unless `browser: none`.
+   GitHub: `gh workflow run ci.yml --ref main`, take the new run's id from `gh run list
+   --workflow ci.yml --event workflow_dispatch --limit 1 --json databaseId,headSha`, and
+   `gh run watch <id> --exit-status` exits 0.
+   Red → this replaces step 7's rule for a red check, except for a flaky test: resume tester
+   (feature mode; no `test-f<n>` yet → create it, and drop it again when no test had to change)
+   with what failed. It fixes an outdated test
+   itself, without pushing yet, and files a card for each fault in the app. Work all of those
+   cards, whatever their severity. Then merge origin/main in, push once, let the reviewer read
+   only what changed in the tests, and run it again: once per round of fixes, never once per
+   fix. A third red round → escalate. Green and merged → step 3.
+   Keep the step and the run on state.md ## Current feature (`acceptance 2 · full run 1:
+   running | red B4, B5 | green <sha>`), and log each run: `event: full-run`, on FAIL
+   `cause: "browser tests: <n> app, <n> outdated"`.
 3. User test — feature → Testing. Present a checklist: each story's criteria
    phrased as things to try, plus the verifier's manual-test items, its picture pairs of
    drawn and built screens, and the screens that weren't drawn. User findings
    → bug-board (Found by: User); a critical/high is fixed before the next feature.
-   User signs off → Accepted.
+   Nothing in the feature is user-facing → give the verifier's evidence instead.
+   User signs off → Accepted. The next feature's full run covers fixes merged since this one.
 4. Dispatch scribe → docs for the feature on branch `docs-f<n>`; Overseer opens the
    PR and auto-merges it (steps 5 and 7).
-5. Add the feature's main flow test to `smoke:` (architecture.md ## Tests), and drop the
-   least useful one when it takes over about 2 minutes.
-6. Prune team/lessons.md (Lessons loop), `/compact`, then Pick the next feature.
+5. The `smoke:` line doesn't run this feature's `@smoke` test (`none yet`, or it lists files)
+   → change the line so it does.
+   Prune team/lessons.md (Lessons loop), `/compact`, then Pick the next feature.
 
 ## Dispatch rules
 Agents receive only their contract inputs, never conversation history:
@@ -350,7 +388,7 @@ every agent return, append:
 ```
 {"ts":"2026-03-02T14:05","event":"dispatch","agent":"reviewer","mode":"pr","model":"opus","card":"US-7","result":"FAIL","cause":"unapproved deviation","ref":"PR#12"}
 ```
-- `event`: dispatch | reconcile | escalation | lesson | wrap. Also append a line for
+- `event`: dispatch | full-run | reconcile | escalation | lesson | wrap. Also append a line for
   each reconcile, escalation to the User, lesson, and wrap; fields that don't apply
   are null.
 - `result`: PASS | FAIL | QUESTION | DONE | DECLINED for a dispatch; clean | fixed for
@@ -483,7 +521,7 @@ to team/log.jsonl, when:
   typechecks from the same API);
 - a bug card is `Found by: User` — every automated gate missed it, so the plan or
   the tests have a blind spot worth naming;
-- a bug card is `Found by: e2e gate` and a green flow test covered that criterion —
+- a bug card is `Found by: e2e gate` and a green test covered that criterion —
   the test is shallow;
 - a reviewer blocker cites the same rule on two PRs.
 A UI grading finding never qualifies on its own. Never append on a single FAIL — a
@@ -493,7 +531,7 @@ Promote, don't accumulate: a lesson that is really a standard moves to
 architecture.md ## Conventions (project-wide) and the line is removed. One that
 belongs to every project is a candidate for .claude/skills/standards/ — note it
 for the User at Feature acceptance. Over ~40 lines → prune before appending.
-At Feature acceptance step 6, drop lessons that were promoted or no longer apply.
+At Feature acceptance step 5, drop lessons that were promoted or no longer apply.
 
 ## team/ and .worktrees/ stay local
 team/ is the team's working state, not project source — the installer gitignores
@@ -513,6 +551,8 @@ the spend goes. Keep context tight:
 - Do not let a single session accumulate the entire build plus its follow-ups.
 
 ## Project wrap (after the last feature is Accepted)
+Main changed since the last full run passed → run it once more (Feature acceptance step 2,
+with no `test-f<n>`).
 If team/state.md has a `repertoire:` line, dispatch archivist → it distills the
 project into a repertoire entry. Present the entry; push it to the repertoire repo
 only after User approves (external publish). No `repertoire:` line → skip.
@@ -541,4 +581,5 @@ Options: A) …  B) …  (recommendation: A because …)
 ## Wrap up
 On "wrap up": confirm team/state.md reflects the last return (it should — state is
 written after every return) and append a `wrap` line to team/log.jsonl. Do not finish
-the current task first.
+the current task first. Stop a merge check that runs on this machine, with all it started,
+and write that it was stopped: the next session starts it again.

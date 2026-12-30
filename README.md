@@ -43,6 +43,11 @@ equivalent is `--update`.
 
 What the next session does after an update:
 
+- **From 4.0.1 or older:** in `team/architecture.md` `## Tests` it splits `full:` into
+  `code:` and `browser:`. If a workflow or script of your own is the merge check, it files a
+  small card that gives it the same split. Until that merges, every card still runs all the
+  browser tests. Open plans get their unwritten browser tests moved to the feature's end, and
+  the ones already written stay.
 - **From 4.0.0 or older:** with [finished screens](#finished-screens-claude-design) in the
   repo, it asks whether to build from them. In `team/architecture.md` `## Tests` it renames
   `everything:` to `shared:` and adds a `smoke:` line. If the glossary is a table with a
@@ -51,7 +56,7 @@ What the next session does after an update:
   `run-tests.mjs --merge-check` (`CLAUDE.md`, Story loop step 7), or it can't skip code that
   already passed.
 - **From before 4.0:** it also adds that `## Tests` block. Check that your merge check runs
-  the whole test suite, because agents no longer do.
+  every code test, because agents no longer do.
 
 **Other ways to install**
 
@@ -107,11 +112,11 @@ DELIVERY LOOP — one feature at a time (open critical/high bug first)
    ├► dev ‖ tester ─ in parallel from the plan: dev builds, tester writes the tests
    │              │  (dev runs standards check, lint, typecheck + the few tests on its files)
    │              └ QUESTION: technical → planner on fable · feature → User
-   ├► tester ─── runs every test related to the change, records the result + commit
+   ├► tester ─── runs every code test related to the change, records the result + commit
    ├► Overseer ─ opens the PR
    ├► reviewer ─ one review (opus), posted on the PR: tester's recorded run, test
    │             quality, criteria, plan, standards, design (+ security if sensitive)
-   └► auto-merge on green CI (the full test suite) ─► story Done
+   └► auto-merge on green CI (every code test + a short smoke set) ─► story Done
    │                 any FAIL ─► back to dev (escalate after 2)
    │
    ▼  every story of the feature merged
@@ -119,6 +124,8 @@ FEATURE ACCEPTANCE
    ├► reviewer + security ─ feature mode (opus) on the cumulative diff
    ├► verifier ──────────── runs the real app, drives it via MCP, reads logs/console/network,
    │                        puts each drawn screen beside the built one
+   ├► tester ────────────── writes the feature's browser tests as whole journeys
+   ├► full run ──────────── every code test and every browser test, once; fixes, then once more
    ├► User tests the feature ─► findings → bug-board ─► Accepted
    └► scribe ─ docs PR
    │
@@ -136,10 +143,18 @@ with a severity and a one-line repro. An Open critical/high bug is fixed before 
 story; medium/low are worked before the feature's acceptance. Each bug is fixed test-first:
 tester writes a failing regression test, dev makes it pass.
 
-**Which tests run when.** The full suite runs once per card, in the merge check, on the code
-that will be merged. No agent runs it before that, and it is skipped when the same files
-already passed it, also when a session starts. Before
-that, the tester runs every test related to the change, old ones included, and records the
+**Which tests run when.** A browser test clicks through the built app. Every other test is a
+code test.
+
+1. **While a card is built:** the code tests its change can reach.
+2. **Each card's merge check:** every code test, plus `smoke:`, a few browser tests under two
+   minutes that show the app still starts and opens its main screens.
+3. **The end of a feature:** every code test and every browser test, before you test it. The
+   feature's own browser tests are written then too, as journeys through the whole feature
+   and not one per story. What the run finds is fixed together, then it runs once more.
+
+The merge check is skipped when the same files already passed it, also when a session
+starts. In step 1 the tester runs every related code test, old ones included, and records the
 result against that exact code (`run-tests.mjs` in the standards skill). The reviewer
 reads that result, judges the tests themselves, and reruns only if the code changed since.
 The dev runs lint, typecheck and the few tests on the files it touched. Lint and typecheck
@@ -148,11 +163,14 @@ When a story changes what old tests expect, the planner lists those files, the t
 them, and the dev's run leaves only them out until then.
 
 A change to shared code (database, contracts, common components, config)
-runs the tests of everything that imports it, the browser flows of the card's own domain,
-and a short set of flows that opens each finished feature (`smoke:`). What that gives up: a
-break in a flow outside those shows at the merge check, after the review instead of before
-it. It still can't be merged. The commands and
-the links that imports don't show live in `team/architecture.md` `## Tests`.
+runs the code tests of everything that imports it. The commands and the links that imports
+don't show live in `team/architecture.md` `## Tests`.
+
+What this gives up: a card can merge with a fault that only a browser shows, and you learn of
+it at the end of the feature, when several cards could have caused it. The tester then
+narrows it down by running that one test on the feature's merges. If the end run keeps
+finding more than a few such faults, add one halfway through the feature
+([DESIGN.md](DESIGN.md)).
 
 **Property tests.** For a rule that must never break (an invariant, a round trip, an action
 that can run twice), a library searches for an input that breaks it. The planner names the
@@ -174,13 +192,14 @@ a safety net and not a security boundary. To run a blocked command yourself, use
 terminal. To turn hooks off, set `"disableAllHooks": true` in `.claude/settings.json`.
 
 **End-to-end verification** (`e2e-verification` skill) runs in three layers:
-1. **Flow tests in code**, every story, in CI: tests that replay a whole user flow through
-   the real logic and storage (Playwright for web UI).
+1. **Flow and browser tests**: flow tests replay what a user does through the real logic
+   and storage without a browser, with every story. Browser tests (Playwright) do it in the
+   built app, as whole journeys, once per feature.
 2. **Runtime observation**, at feature acceptance: the `verifier` agent runs the real app
    and drives it, reading logs, console, network, and state. The verifier acts through
    Playwright and observes through Chrome DevTools attached to the same browser (Node
    ^20.19, ^22.12, or 23+); what it had to drive by hand comes back as a coverage gap the
-   tester turns into a flow test. On UI stacks it also grades each screen against
+   tester turns into a test. On UI stacks it also grades each screen against
    `design.md` on four criteria. Every runtime component has a log source recorded in
    `architecture.md` `## Verification`.
 3. **Game test bridge**, for game/mod projects: a dev-only bridge inside the game plus an

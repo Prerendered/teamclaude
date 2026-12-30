@@ -113,7 +113,7 @@ test('a cheap check that fails stops the run before the tests', () => {
   assert.equal(record('dev', '--first', 'echo only-typecheck').status, 0);
 });
 
-test('refuses a run with no command, and an agent asking for the full suite', () => {
+test('refuses a run with no command, and an agent asking for a whole suite', () => {
   const { repo, record } = setUp();
   assert.equal(record('dev').status, 2);
   const run = (scope) => spawnSync(process.execPath, [RUNNER, '--by', 'tester', '--scope', scope, 'echo ran'], { cwd: repo, encoding: 'utf8' });
@@ -139,7 +139,7 @@ test('the merge check runs once on the same files, on the branch and then on mai
   commit('a.txt', '2');
   const first = mergeCheck('--first', 'echo lint', FULL);
   assert.equal(first.status, 0);
-  assert.match(first.stdout, /full-suite[\s\S]*recorded: PASSED · by merge-check · full/);
+  assert.match(first.stdout, /full-suite[\s\S]*recorded: PASSED · by merge-check · merge/);
   const again = mergeCheck('--first', 'echo lint', FULL);
   assert.equal(again.status, 0);
   assert.match(again.stdout, /^ALREADY PASSED/);
@@ -151,6 +151,21 @@ test('the merge check runs once on the same files, on the branch and then on mai
   assert.match(mergeCheck('echo another suite').stdout, /recorded: PASSED/, 'a pass of other commands proves nothing about these');
   commit('a.txt', '3');
   assert.match(mergeCheck('--first', 'echo lint', FULL).stdout, /recorded: PASSED/);
+});
+
+test('a card\'s pass never stands in for the feature\'s full run, and the full run covers the next session start', () => {
+  const { git, commit, mergeCheck } = setUpWithOrigin();
+  const card = ['echo code-tests', 'echo smoke'];
+  commit('a.txt', '2');
+  assert.equal(mergeCheck(...card).status, 0);
+  const full = mergeCheck(...card, 'echo browser-tests');
+  assert.match(full.stdout, /code-tests[\s\S]*smoke[\s\S]*browser-tests[\s\S]*recorded: PASSED/);
+  commit('a.txt', '3');
+  assert.equal(mergeCheck(...card, 'exit 6').status, 1, 'a red browser test stops the merge');
+  commit('a.txt', '4');
+  assert.equal(mergeCheck(...card, 'echo browser-tests').status, 0);
+  git('push', '-q', 'origin', 'HEAD:main');
+  assert.match(mergeCheck(...card).stdout, /^ALREADY PASSED/);
 });
 
 test('related tests, a failure and a flaky pass never stand in for the merge check', () => {

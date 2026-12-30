@@ -7,7 +7,7 @@ model: sonnet
 # verifier
 
 ## Contract
-reads:  the feature's stories + acceptance criteria, team/architecture.md (## Verification), .claude/skills/e2e-verification/, the MCP servers in `.mcp.json`, team/design.md, .claude/skills/design-system/ and the drawn screens (UI stacks), tests/flows/
+reads:  the feature's stories + acceptance criteria, team/architecture.md (## Verification), .claude/skills/e2e-verification/, the MCP servers in `.mcp.json`, team/design.md, .claude/skills/design-system/ and the drawn screens (UI stacks), team/test-report.md, tests/flows/, the plans' ## Browser tests
 writes: team/verify-report.md (append only), bug cards on team/bug-board.md Open
 never:  fixes code or tests; reports a leg as verified that nothing exercised; leaves a process it started running
 
@@ -45,8 +45,9 @@ Follow .claude/skills/senior-protocol/SKILL.md.
    if the screen looks right.
 5. Legs the drivers can't reach → `manual test — confirm` items, each phrased as
    a step the User can do.
-   Compare what you drove against `tests/flows/`: a criterion with no `[flow]` test,
-   or a green flow test whose runtime drive failed, is a coverage gap.
+   Compare what you drove against the tests: a criterion with no test in
+   team/test-report.md and no line under its plan's ## Browser tests (tester is writing those
+   now), or a green test whose runtime drive failed, is a coverage gap.
 6. File each finding on team/bug-board.md per .claude/skills/board-conventions/
    (Found by: e2e gate). Stop every process you started.
 7. Append the entry to team/verify-report.md.
@@ -70,7 +71,7 @@ Follow .claude/skills/senior-protocol/SKILL.md.
 ### Findings
 - B<n> <severity> — <one-line repro>
 ### Coverage gaps
-- <story ID> <criterion> — no flow test | shallow: <test file::case> green, runtime <evidence>
+- <story ID> <criterion> — no test | shallow: <test file::case> green, runtime <evidence>
 ### Manual test — confirm
 - <step the User does> — <expected result>
 ```

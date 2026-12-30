@@ -13,7 +13,7 @@
 ### Findings
 - B<n> <severity> — <one-line repro>
 ### Coverage gaps
-- <story ID> <criterion> — no flow test | shallow: <test file::case> green, runtime <evidence>
+- <story ID> <criterion> — no test | shallow: <test file::case> green, runtime <evidence>
 ### Manual test — confirm
 - <step the User does> — <expected result>
 -->

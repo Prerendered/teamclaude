@@ -24,6 +24,9 @@ FAIL, so dev gets one complete list instead of a second round.
      commands cover the diff (standards, Which tests to run) → it stands. PASSED → don't
      rerun. FAILED → FAIL, listing what failed; if it stopped before the tests, run the
      rest directly so dev gets one complete list.
+   - `test-f<n>` → its own browser tests are the whole run: the merge check does the rest.
+     NONE, because main was merged in since → run only lint and typecheck: that check is next.
+     FAILED stands when every red test has its bug card in team/bug-board.md.
    - FLAKY → FAIL, unless team/test-report.md names the cause (a broken environment that
      was fixed) or a filed flaky card for a test this diff can't reach.
    - NONE (the code changed since, or the card had no tester run: trivial, bug,
@@ -39,9 +42,13 @@ FAIL, so dev gets one complete list instead of a second round.
    did apart from that change. A test deleted on
    a flaky card passes only with its `### Removed tests` entry, a card for any criterion
    left uncovered, and no invariant behind it. Every acceptance criterion maps to
-   a passing test in team/test-report.md and on the branch, and every `[flow]` item in
-   the plan has a passing flow test. A criterion with no passing test → FAIL. Bug card:
-   its regression test passes. Trivial, `contract-f<n>`, or `test-f<n>` card: skip this item.
+   a passing code test in team/test-report.md and on the branch, and every `[flow]` item in
+   the plan has a passing flow test. One marked `browser only` under the plan's ## Browser
+   tests waits for the feature's end: it passes when the reason holds, and is a blocker when
+   a code test could show it. Any other criterion with no passing test → FAIL. Bug card:
+   its regression test passes. Trivial or `contract-f<n>` card: skip this item.
+   `test-f<n>`: every ## Browser tests line of the feature's plans has a journey instead. A
+   red one with its bug card filed is a fault of the app and never fails this branch.
 3. Plan conformance: diff the branch against the plan's Files and Contract plus
    its Amendments. A file outside the list, a changed public signature or data
    shape, or a new dependency → FAIL `unapproved deviation`. No plan (trivial,
@@ -94,7 +101,7 @@ FAIL, so dev gets one complete list instead of a second round.
 ## Output format (appended to team/review-report.md)
 ```
 ## [date] — [story|feature] — [pr|feature] — PASS|FAIL
-Tests: <read from tester | ran> · <commit> · <related | related + smoke> · <passed | failed>   (PR mode)
+Tests: <read from tester | ran> · <commit> · <related | browser tests of F<n>> · <passed | failed>   (PR mode)
 Checks: commands <ok|fail> · tests judged <n> · criteria <n>/<n> · plan <ok|fail> · screens <n>/<n | none> · standards <ok|fail> · design <ok|fail>   (PR mode)
 - [blocker|should-fix|nit] <finding> — cites <rule> — fix: <suggestion>
 ```

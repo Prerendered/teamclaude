@@ -89,7 +89,7 @@ const checkGit = (sub, args, dir, projectDir) => {
   if (sub === 'push') {
     if (has(args, '--no-verify')) return '--no-verify skips the project\'s own checks. Fix what they report.';
     if (shortFlag(args.filter((a) => !a.startsWith('--')), 'f') || args.some((a) => /^--force/.test(a) || a === '--mirror' || /^\+\S/.test(a))) return 'A forced push can erase commits on GitHub. Add a new commit, or merge origin into the branch.';
-    if (mergeGateIsUp(projectDir) && repoOf(dir) === repoOf(projectDir) && pushesToMain(args, dir)) return 'Main only changes through a PR that passed the full test suite. Push the ticket branch.';
+    if (mergeGateIsUp(projectDir) && repoOf(dir) === repoOf(projectDir) && pushesToMain(args, dir)) return 'Main only changes through a PR that passed the merge check. Push the ticket branch.';
   }
   return '';
 };
